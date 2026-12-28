@@ -121,7 +121,7 @@ export function display(canvas,root,react,full){
           o.quaternion.copy(q);
         }
       }
-      if(/^(Head|頭|Chest|上半身2|上半身２|Tail_0[2-9]_JNT|侧Hair1_[LR]|Front长Hair1_[LR]|Lower擺_0_\d|前髪.*1|後髪.*1)$/i.test(name))
+      if(/^(Head|頭|Chest|上半身2|上半身２|Tail_0[2-9]_JNT|侧Hair1_[LR]|Front长Hair1_[LR]|Lower擺_0_\d|前髪.*1|後髪.*1|碎髮[0-9]+-1|[左右]側髪一[0-9]+-1)$/i.test(name))
         poses.push({o,q,name});
     }
     const dict=o.morphTargetDictionary;

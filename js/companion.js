@@ -89,29 +89,75 @@ export async function mount(){
     box.classList.remove('live');toast('3D недоступно. Проверьте WebGL и файл модели.',true);
   }
 }
+// Download directly from the publisher, never relay an archive via Planner.
+const source='https://i0.hdslb.com/bfs/activity-plat/static/20250922/c5a22796cbc31f5e9b4f05b38ba40c0c/WzmqppcTIx.zip';
+const terraHash='b1cfa287d90c4266c38c72953a18c3499a11a00005d7a35f1e43c7ac522096be';
+async function fromPublisher(signal){
+  const res=await fetch(source,{credentials:'omit',referrerPolicy:'no-referrer',signal});
+  if(!res.ok||Number(res.headers.get('content-length'))>13326592)throw Error('Размер архива изменился');
+  const bytes=await res.arrayBuffer();
+  if(bytes.byteLength!==13326592)throw Error('Архив не получен');
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  if(Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!==terraHash)
+    throw Error('Источник изменился');
+  return new Blob([bytes],{type:'application/zip'});
+}
 act.models=async()=>{
-  const keys=Object.keys(forms),files=await Promise.all(keys.map(id=>local(id)));
-  const dialog=sheet({title:'Модели на устройстве',hideSubmit:true,body:
-    '<p class="muted">Выберите GLB со встроенными текстурами или ZIP с моделью PMX и текстурами. До 48 МБ. Используйте файлы из надёжных источников.</p>'+
-    keys.map((id,i)=>'<section class="card"><h3>'+forms[id]+'</h3><p class="small">'+(files[i]?'3D · '+(files[i].size/1048576).toFixed(1)+' МБ':'Портрет')+'</p><label class="btn primary">'+(files[i]?'Заменить':'Добавить')+'<input hidden type="file" accept=".glb,.zip" data-model="'+id+'"></label> '+(files[i]?'<button type="button" class="btn" data-remove="'+id+'">Удалить</button>':'')+'</section>').join('')+
-    '<p role="status"></p><p class="muted small">Коснитесь персонажа для новой реплики. Проведите в сторону, чтобы повернуть его. Модели остаются в этом браузере, без синхронизации и резервного копирования. Очистка данных сайта удалит их.</p>'});
-  const form=dialog.form;
-  form.onchange=async e=>{
-    const file=e.target.files?.[0],id=e.target.dataset.model;if(!file)return;
-    form.querySelectorAll('input,button').forEach(el=>el.disabled=true);
-    const status=form.querySelector('[role=status]');status.textContent='Проверяю модель…';
+  const keys=['earth','moon'],files=await Promise.all(keys.map(id=>local(id)));
+  const cards=keys.map((id,i)=>{
+    const saved=files[i],earth=id==='earth';
+    return `<section class="card">
+      <h3>${forms[id]}</h3>
+      <p class="small">${saved?'На устройстве · '+(saved.size/1048576).toFixed(1)+' МБ':earth?'Архив Bilibili · 12,7 МБ':'GLB со встроенными текстурами'}</p>
+      ${earth&&!saved?`<button type="button" class="btn primary block" data-terra>Подключить 3D с Bilibili</button>
+      <p class="small muted">Если ZIP уже скачан, выберите WzmqppcTIx.zip без распаковки.</p>`:''}
+      <p role="status" data-status="${id}" class="small"></p>
+      <button type="button" class="btn ${!earth&&!saved?'primary':''}" data-pick="${id}">${saved?'Заменить':earth?'Выбрать ZIP':'Выбрать файл'}</button>
+      <input hidden type="file" accept=".glb,.zip,application/zip,application/x-zip-compressed,model/gltf-binary" data-model="${id}">
+      ${saved?'<button type="button" class="btn" data-remove="'+id+'">Удалить</button>':''}
+    </section>`;
+  }).join('');
+  const dialog=sheet({title:'Модели на устройстве',hideSubmit:true,body:cards+
+    '<p class="muted small">Поддерживаются GLB и ZIP с PMX и текстурами до 48 МБ. Модели остаются в этом браузере. Очистка данных сайта удалит их.</p>'});
+  const form=dialog.form,controller=new AbortController();
+  const observer=new MutationObserver(()=>{
+    if(!form.isConnected){controller.abort();observer.disconnect()}
+  });
+  observer.observe(dialog.el.parentNode,{childList:true});
+  async function install(id,file){
+    const status=form.querySelector('[data-status="'+id+'"]');
+    const lock=value=>form.querySelectorAll('input,button').forEach(el=>el.disabled=value);
+    lock(true);
     try{
+      if(!file){
+        status.textContent='Загружаю архив с Bilibili…';
+        const timer=setTimeout(()=>controller.abort(),30000);
+        try{file=await fromPublisher(controller.signal)}
+        catch{
+          status.textContent='Прямая загрузка недоступна. Нажмите «Выбрать ZIP» и откройте WzmqppcTIx.zip из загрузок.';
+          form.querySelector('[data-terra]').hidden=true;
+          form.querySelector('[data-terra]').style.display='none';
+          return;
+        }finally{clearTimeout(timer)}
+      }
+      status.textContent='Проверяю модель…';
       const engine=await import('./view3d.js');await engine.validate(file);
       if(!form.isConnected)return;
       await local(id,file);
-      dialog.close();if(id!==current())await (await import('./store.js')).saveSettings({form:id});
+      dialog.close();
+      if(id!==current())await (await import('./store.js')).saveSettings({form:id});
       rerender();toast('Модель сохранена на устройстве');
     }catch(err){
       status.textContent='Не удалось добавить модель. '+err.message.slice(0,120);
-      e.target.value='';form.querySelectorAll('input,button').forEach(el=>el.disabled=false);
-    }
+    }finally{lock(false)}
+  }
+  form.onchange=e=>{
+    const file=e.target.files?.[0];if(!file)return;
+    e.target.value='';return install(e.target.dataset.model,file);
   };
   form.onclick=async e=>{
+    if(e.target.matches('[data-terra]'))return install('earth');
+    if(e.target.dataset.pick)return form.querySelector('[data-model="'+e.target.dataset.pick+'"]').click();
     const id=e.target.dataset.remove;
     if(id&&await confirmDialog('Для этого облика снова будет показан портрет.', {title:'Удалить модель?',okText:'Удалить',danger:true})){
       await local(id,null);dialog.close();rerender();
