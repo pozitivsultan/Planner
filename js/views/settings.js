@@ -16,7 +16,7 @@ routes.settings = () => {
   const perm = typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
   const sems = sortBy(state.semesters, (s) => s.number).reverse();
   const html = `
-  <section class="card"><h2>Оформление</h2><button class="btn" style="margin-bottom:10px" data-act="swap">Сменить облик Дань Хэна ⇄</button><div class="seg" role="group" aria-label="Тема"><button data-act="theme" data-v="light" aria-pressed="${st.theme === 'light'}">Светлая</button><button data-act="theme" data-v="dark" aria-pressed="${st.theme === 'dark'}">Тёмная</button></div></section>
+  <section class="card"><h2>Оформление</h2><button class="btn block" style="margin-bottom:10px" data-act="models">3D-модели на устройстве</button><button class="btn" style="margin-bottom:10px" data-act="swap">Сменить облик Дань Хэна ⇄</button><div class="seg" role="group" aria-label="Тема"><button data-act="theme" data-v="light" aria-pressed="${st.theme === 'light'}">Светлая</button><button data-act="theme" data-v="dark" aria-pressed="${st.theme === 'dark'}">Тёмная</button></div></section>
 
   <section class="card"><h2>Семестр</h2>
     ${sem ? `<div class="item"><div class="grow"><div class="t">Семестр ${sem.number}${sem.status === 'archived' ? ' · архив' : ''}</div><div class="s">${sem.startDate ? 'с ' + esc(fmtDate(sem.startDate, 'dmy')) : 'дата начала не указана'}${sem.endDate ? ' по ' + esc(fmtDate(sem.endDate, 'dmy')) : ''}</div></div><button class="btn sm" data-act="sem-edit">Даты</button></div>` : emptyState('Семестр не создан.')}

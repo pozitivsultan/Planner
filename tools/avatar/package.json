@@ -1,0 +1,1 @@
+{"private":true,"type":"module","dependencies":{"three":"0.160.1","fflate":"0.8.4"},"devDependencies":{"esbuild":"0.28.2"},"scripts":{"build":"esbuild view.js --bundle --minify --format=esm --outfile=../../js/view3d.js"}}

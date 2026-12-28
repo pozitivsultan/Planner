@@ -3,7 +3,7 @@
 import os, json, hashlib, pathlib
 root = pathlib.Path(__file__).resolve().parent.parent
 skip_dirs = {'tools', 'tests', 'docs', 'optional', 'node_modules', '.git'}
-skip_files = {'sw.js','test_results.json', 'README.md', 'package.json'}
+skip_files = {'main','sw.js','test_results.json', 'README.md', 'package.json'}
 files = []
 for dp, dn, fn in os.walk(root):
     dn[:] = [d for d in dn if d not in skip_dirs]

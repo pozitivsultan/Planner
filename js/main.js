@@ -1,3 +1,4 @@
+import {unmount} from "./companion.js";
 import * as S from './store.js';
 import { act, routes, parseHash, href, rerender } from './core.js';
 import './views/home.js'; import './views/plan.js'; import './views/study.js'; import './views/library.js';
@@ -26,6 +27,7 @@ function render() {
   raf = requestAnimationFrame(doRender);
 }
 function doRender() {
+  unmount();
   applyTheme();
   const { parts, query } = parseHash();
   const key = parts[0] || 'home';

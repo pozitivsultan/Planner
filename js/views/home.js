@@ -1,3 +1,4 @@
+import {line,mount} from '../companion.js';
 import {saveSettings} from '../store.js';
 import { routes, act, href, theme, go } from '../core.js';
 import { state, activeSemester, eventsOn, eventsBetween, semSubjects, subjectColor, subjectName, by } from '../store.js';
@@ -24,12 +25,10 @@ routes.home = () => {
   const greet = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
   const th = theme();
   const earth=state.settings.form==='earth';
-  const lines=['Начни с одной задачи. Я побуду рядом.', 'Тебе не нужно знать всё сразу. Давай разберёмся вместе.', 'Оставь время на отдых. Я напомню о следующем шаге.', 'Путь становится яснее, когда делаешь первый шаг.', 'Я вижу, сколько сил ты вкладываешь. Продолжай.', 'Давай сверимся с планом и выберем главное.'];
-  const line=lines[(dayOfYear(today)+phrase+(earth?3:0))%lines.length];
-  const hero=`<section class="portrait"><div class="sky"><button class="swap" data-act="swap" aria-label="Сменить облик Дань Хэна">✦ &nbsp; ${earth?'Освободитель Пустошей':'Пожиратель Луны'} ⇄</button><button class="icon-btn gear" data-act="inbox" aria-label="Напоминания">${icon('bell')}${unread?'<b class="badge bad">'+unread+'</b>':''}</button></div>
-  <button class="voice" data-act="phrase" aria-label="Другая реплика Дань Хэна"><small>ДАНЬ ХЭН &nbsp; ◇</small><strong>${greet}!</strong><span>${line}›</span></button></section>
+  const hero=`<section class="portrait"><button class="still" aria-label="Коснуться персонажа"></button><canvas tabindex="0" role="button" aria-label="Коснитесь для реплики, стрелки для поворота"></canvas><div class="sky"><button class="swap" data-act="swap" aria-label="Сменить облик Дань Хэна">✦ &nbsp; ${earth?'Освободитель Пустошей':'Пожиратель Луны'} ⇄</button><button class="model3" data-act="models" aria-label="Настроить 3D-модели">3D</button><button class="icon-btn gear" data-act="inbox" aria-label="Напоминания">${icon('bell')}${unread?'<b class="badge bad">'+unread+'</b>':''}</button></div>
+  <button class="zoom3">В рост</button><button class="voice" data-act="phrase" aria-label="Другая реплика Дань Хэна"><small>ДАНЬ ХЭН &nbsp; ◇</small><strong>${greet}!</strong><span aria-live="polite">${esc(line())}</span></button></section>
   <div class="dateline">${WEEKDAYS[(d.getDay()+6)%7]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]} <small>${sem?'Семестр '+sem.number:''}</small></div>`;
-  if (!sem) return { title: 'Главная', tab: 'home', html: hero + `<div class="card"><h2>Начните с семестра</h2><p class="muted">Создайте семестр — дальше появятся дисциплины, расписание и журнал.</p><button class="btn primary" data-act="new-semester">Создать семестр</button></div>` };
+  if (!sem) return { title: 'Главная', tab: 'home', after:mount, html: hero + `<div class="card"><h2>Начните с семестра</h2><p class="muted">Создайте семестр — дальше появятся дисциплины, расписание и журнал.</p><button class="btn primary" data-act="new-semester">Создать семестр</button></div>` };
 
   const tile = (img, label, to) => `<a class="tile" href="${to}">${icon(img==='study'?'library':img)}${label}</a>`;
   const tiles = `<div class="tiles">${tile('study', 'Журнал', href(['study', 'journal']))}${tile('tasks', 'Задачи', href(['study', 'tasks']))}${tile('stats', 'Статистика', href(['stats']))}${tile('timer', 'Фокус', href(['focus']))}</div>`;
@@ -82,7 +81,7 @@ routes.home = () => {
   // 10. цитата
   const q = QUOTES[dayOfYear(today) % QUOTES.length];
   const quote = `<section class="card"><p class="quote">«${esc(q[0])}»</p><cite class="quote" style="font-size:13px;color:var(--ink2);font-family:var(--sans);font-style:normal">${esc(q[1])}</cite></section>`;
-  return { title: 'Главная', tab: 'home', html: `<div class="dashboard"><div>${hero+tiles+pulse+tasks+progress+focus}</div><div>${sched+deadlines+nextCls+goals+quick}</div></div>` };
+  return { title: 'Главная', tab: 'home', after:mount, html: `<div class="dashboard"><div>${hero+tiles+pulse+tasks+progress+focus}</div><div>${sched+deadlines+nextCls+goals+quick}</div></div>` };
 };
 
 act['task-toggle'] = (el) => toggleTask(el.dataset.id);
@@ -100,6 +99,5 @@ act.inbox = async () => {
   } });
 };
 
-let phrase=0;
+
 act.swap=()=>saveSettings({form:state.settings.form==='earth'?'moon':'earth'});
-act.phrase=()=>{phrase++;window.dispatchEvent(new Event('ap-render'))};
