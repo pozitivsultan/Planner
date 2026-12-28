@@ -15,7 +15,7 @@ function listHtml() {
   const subs = semSubjects();
   const mats = state.materials.filter((m) => !q || normName(m.title).includes(q));
   const groups = [...subs.map((s) => ({ s, items: mats.filter((m) => m.subjectId === s.id) })), { s: null, items: mats.filter((m) => !m.subjectId || !by('subjects', m.subjectId)) }].filter((g) => g.items.length);
-  if (!state.materials.length) return emptyState('<b>Библиотека пуста.</b> Добавьте файлы (PDF, документы, изображения) или ссылки — они хранятся на этом устройстве и открываются без интернета.');
+  if (!state.materials.length) return emptyState('<b>Библиотека пуста.</b> Добавьте файлы (PDF, документы, изображения) или ссылки. Файлы доступны офлайн. Для открытия внешних ссылок нужен интернет.');
   if (!groups.length) return emptyState('По запросу ничего не найдено.');
   return groups.map((g) => `<details class="card" open><summary>${g.s ? mark(g.s.color) : ''}<span style="margin-left:${g.s ? 8 : 0}px">${esc(g.s ? g.s.name : 'Без дисциплины')}</span><span class="badge" style="margin-left:auto">${g.items.length}</span></summary>${sortBy(g.items, (m) => m.title.toLowerCase()).map(itemRow).join('')}</details>`).join('');
 }

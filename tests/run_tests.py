@@ -5,5 +5,5 @@ for m in mods: importlib.import_module(m)
 only = sys.argv[1:] or None
 res = run_all(only)
 import json
-json.dump([[r[0], r[1], r[2]] for r in res if r[1] is not None], open('/home/claude/test_results.json', 'w'), ensure_ascii=False, indent=1)
+json.dump([[r[0], r[1], r[2]] for r in res if r[1] is not None], open('test_results.json', 'w'), ensure_ascii=False, indent=1)
 sys.exit(0 if all(r[1] for r in res if r[1] is not None) else 1)

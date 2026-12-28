@@ -54,7 +54,7 @@ export function commitOps(db, ops) {
         r.onerror = () => fail(r.error);
       }
     } catch (e) { fail(e); }
-    tx.oncomplete = () => resolve();
+    tx.oncomplete = () => {if(names.some(x=>x!=="meta"))window.dispatchEvent(new Event("planner-change"));resolve()};
     tx.onabort = () => reject(friendly(failed || tx.error));
     tx.onerror = () => { failed = failed || tx.error; };
   });

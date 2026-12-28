@@ -1,5 +1,5 @@
 // Общие утилиты: даты (локальные, без UTC-сдвигов), пары, форматирование, экранирование.
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '2.0.0';
 
 export const SLOTS = [
   { n: 1, start: '08:30', end: '09:50' },

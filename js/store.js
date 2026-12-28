@@ -209,11 +209,12 @@ export async function ensureHorizon(untilISO) {
   if (ops.length) await commit(ops, { silent: true });
   return ops.length;
 }
-export async function createSeries(def) {
-  const s = { id: uid(), source: 'manual', ...def };
+export async function createSeries(def,editId) {
+  const s = { id: uid(), source: 'manual', ...(editId?by('series',editId):{}), ...def };
   const sem = by('semesters', s.semesterId);
   const evs = newSeriesEvents(s, [], { until: addDays(todayISO(), 120), semesterEnd: sem?.endDate || null, makeId: uid });
-  await commit([['put', 'series', s], ...evs.map((e) => ['put', 'events', e])]);
+  const remove=editId?state.events.filter(e=>e.seriesId===editId).map(e=>['del','events',e.id]):[];
+  await commit([...remove,['put', 'series', s], ...evs.map((e) => ['put', 'events', e])]);
   return { series: s, count: evs.length };
 }
 export async function deleteSeries(seriesId) {

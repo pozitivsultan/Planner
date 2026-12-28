@@ -55,6 +55,7 @@ export async function inspectBackup(file) {
   try { zip = await readZip(file); } catch (e) { return { ok: false, problems: [e.message] }; }
   if (!zip.has('manifest.json') || !zip.has('data.json')) return { ok: false, problems: ['В архиве нет manifest.json или data.json — это не резервная копия Academic Planner.'] };
   let manifest, data;
+  for (const name of ["data.json","manifest.json"]) if (!await zip.verify(name)) return {ok:false,problems:["Повреждён файл "+name]};
   try { manifest = JSON.parse(await zip.text('manifest.json')); data = JSON.parse(await zip.text('data.json')); } catch (e) { return { ok: false, problems: ['Служебные файлы копии повреждены: ' + e.message] }; }
   if (manifest.format !== BACKUP_FORMAT) return { ok: false, problems: ['Неизвестный формат резервной копии.'] };
   if (manifest.formatVersion > BACKUP_VERSION || manifest.schemaVersion > SCHEMA_VERSION) return { ok: false, problems: ['Копия создана более новой версией приложения. Обновите приложение и повторите.'] };

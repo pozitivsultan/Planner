@@ -20,17 +20,19 @@ export function dueReminders(now = new Date()) {
   const out = [], t = state.settings.reminderTime || '09:00';
   const today = todayISO();
   for (const task of state.tasks) {
-    if (task.completed || !task.dueDate) continue;
+    if (task.completed) continue;
     for (const spec of task.reminders || []) {
+      if(!task.dueDate && spec.kind!=="custom") continue;
       const at = fireTime(task.dueDate, spec, t);
-      if (at && at <= now && task.dueDate >= addDays(today, -1)) out.push({ key: `task:${task.id}:${spec.kind}:${spec.at || ''}`, title: 'Дедлайн: ' + task.title, body: `Срок — ${fmtDate(task.dueDate, 'long')}`, at: at.toISOString() });
+      if (at && at <= now && (spec.kind==="custom" || task.dueDate >= addDays(today, -1))) out.push({ key: `task:${task.id}:${spec.kind}:${spec.at || task.dueDate}`, title: 'Дедлайн: ' + task.title, body: `Срок — ${fmtDate(task.dueDate || isoDate(at), 'long')}`, at: at.toISOString() });
     }
   }
   for (const g of state.goals) {
-    if (g.completed || !g.dueDate) continue;
+    if (g.completed) continue;
     for (const spec of g.reminders || []) {
+      if(!g.dueDate && spec.kind!=="custom") continue;
       const at = fireTime(g.dueDate, spec, t);
-      if (at && at <= now && g.dueDate >= addDays(today, -1)) out.push({ key: `goal:${g.id}:${spec.kind}:${spec.at || ''}`, title: 'Цель: ' + g.title, body: `Срок — ${fmtDate(g.dueDate, 'long')}`, at: at.toISOString() });
+      if (at && at <= now && (spec.kind==="custom" || g.dueDate >= addDays(today, -1))) out.push({ key: `goal:${g.id}:${spec.kind}:${spec.at || g.dueDate}`, title: 'Цель: ' + g.title, body: `Срок — ${fmtDate(g.dueDate || isoDate(at), 'long')}`, at: at.toISOString() });
     }
   }
   // экзамены и зачёты: журнал + дата в карточке дисциплины
@@ -39,7 +41,7 @@ export function dueReminders(now = new Date()) {
   for (const s of state.subjects) if (s.examDate && by('semesters', s.semesterId)?.status !== 'archived') exams.push({ id: 's' + s.id, date: s.examDate, title: 'Зачёт/экзамен: ' + s.name, subj: s.id });
   for (const e of exams) for (const off of state.settings.examReminderDays || []) {
     const at = fireTime(e.date, { kind: off === 0 ? 'same' : String(off) }, t);
-    if (at <= now && e.date >= addDays(today, -1)) out.push({ key: `exam:${e.id}:${off}`, title: e.title, body: off ? `Через ${off} дн. — ${fmtDate(e.date, 'long')}` : `Сегодня, ${fmtDate(e.date, 'long')}`, at: at.toISOString() });
+    if (at <= now && e.date >= addDays(today, -1)) out.push({ key: `exam:${e.id}:${off}:${e.date}`, title: e.title, body: off ? `Через ${off} дн. — ${fmtDate(e.date, 'long')}` : `Сегодня, ${fmtDate(e.date, 'long')}`, at: at.toISOString() });
   }
   // напоминание о резервной копии (если в приложении уже есть данные)
   const days = state.settings.backupReminderDays;

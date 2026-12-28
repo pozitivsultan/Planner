@@ -36,16 +36,16 @@ routes.plan = () => {
     const days = [];
     for (let i = 0; i < 7; i++) {
       const date = addDays(ws, i), it = dayItems(date);
-      if (i === 6 && !it.events.length && !it.tasks.length) continue;
+      if (i === 6 && !it.events.length && !it.tasks.length && !it.exams.length) continue;
       const bySlot = new Map(), other = [];
       for (const e of it.events) { const n = e.slot || slotOfStart(e.start); if (n) (bySlot.get(n) || bySlot.set(n, []).get(n)).push(e); else other.push(e); }
       const flags = `${it.exams.length ? '<span class="badge bad">зачёт/экзамен</span> ' : ''}${it.tasks.length ? `<span class="badge">дедлайн: ${it.tasks.length}</span>` : ''}`;
       days.push(`<section class="card daycard ${date === today ? 'today' : ''}"><div class="dh"><b>${WD_SHORT[i]}, ${fmtDate(date, 'long')}</b><span>${flags}</span></div>
         ${SLOTS.map((s) => { const l = bySlot.get(s.n); return `<div class="slot ${l ? '' : 'free'}"><div class="n"><b>${s.n} пара</b><span>${s.start}–${s.end}</span></div><div class="c">${l ? l.map(evBtn).join('') : `<button class="ev" style="color:var(--ink2);align-items:center;min-height:44px" data-act="event-add" data-date="${date}" data-slot="${s.n}">окно · добавить</button>`}</div></div>`; }).join('')}
         ${other.length ? `<div class="slot"><div class="n"><b>Другое</b>время</div><div class="c">${other.map((e) => `<div class="s muted">${e.start}–${e.end}</div>${evBtn(e)}`).join('')}</div></div>` : ''}
-        ${it.tasks.map((t) => `<div class="slot"><div class="n"><b>Срок</b>задача</div><div class="c" style="padding:12px 0">${esc(t.title)}</div></div>`).join('')}</section>`);
+        ${it.exams.map(x=>`<p>${esc(x.title)}</p>`).join("")}${it.tasks.map((t) => `<div class="slot"><div class="n"><b>Срок</b>задача</div><div class="c" style="padding:12px 0">${esc(t.title)}</div></div>`).join('')}</section>`);
     }
-    body = nav + days.join('');
+    body = nav + `<div class="small" style="text-align:center;margin:10px">${parity(anchor)} · <button class="btn sm" data-act="baseweek">Настроить</button></div>` + days.join('');
   } else if (view === 'month') {
     const first = monthStart(anchor);
     const gs = weekStart(first);
@@ -79,7 +79,7 @@ routes.plan = () => {
   }
   // подтянуть повторяющиеся серии без конца на видимый период
   ensureHorizon(range[1]).then((c) => { if (c) rerender(); });
-  return { title: 'План', tab: 'plan', html: seg + tools + body };
+  return { title: 'План', tab: 'plan', html: seg + tools + extra() + body, after:()=>swipe(view,anchor) };
 };
 
 function dayList(it, withTime = true) {
@@ -181,21 +181,27 @@ export function seriesSheet(pre = {}) {
       ${fld('Дисциплина', selectHtml('subjectId', semSubjects().map((s) => [s.id, s.name]), pre.subjectId || ''))}
       ${fld('Тип занятий', `<input name="kind" list="kinds2" value="${esc(kindDefault)}" maxlength="60"><datalist id="kinds2">${KINDS.map((k) => `<option value="${k}">`).join('')}</datalist>`)}
       ${fld('Сколько занятий', inp('count', '', 'type="number" min="1" max="200" inputmode="numeric"'), 'Подставляется из настроек дисциплины. Когда занятия закончатся, серия остановится. Пусто — серия без конца (до ручного удаления).')}
-      <div class="two">${fld('День недели', selectHtml('weekday', WEEKDAYS.slice(0, 6).map((w, i) => [i, w]), 0))}${fld('Пара', selectHtml('slotSel', slotOpts, 1))}</div>${timeFields('08:30', '09:50')}
+      <div class="two">${fld('День недели', selectHtml('weekday', WEEKDAYS.map((w, i) => [i, w]), 0))}${fld('Пара', selectHtml('slotSel', slotOpts, 1))}</div>${timeFields('08:30', '09:50')}
       ${fld('Первая дата', inp('firstDate', '', 'type="date"'))}
-      ${fld('Периодичность', selectHtml('repeat', [['weekly', 'Каждую неделю'], ['biweekly', 'Через неделю (чередование)'], ['dates', 'Выбранные даты']], 'weekly'))}
+      ${fld('Периодичность', selectHtml('repeat', [['weekly', 'Каждую неделю'], ['biweekly', 'Через неделю (чередование)'], ['top','По числителю'],['bottom','По знаменателю'],['dates', 'Выбранные даты']], 'weekly'))}
       <div data-only="dates" class="hidden">${dateListHtml('dates', 'Даты занятий')}</div>
       ${dateListHtml('exclude', 'Пропустить даты (необязательно)', 'Пропущенные даты не считаются в числе занятий — цикл сдвигается дальше.')}
       ${fld('Аудитория или место', inp('room', '', 'type="text" maxlength="60"'))}`,
-    submitText: 'Создать цикл',
+    submitText: pre.id?'Пересоздать занятия серии':'Создать цикл',
     onMount: (el) => {
       wireSlotPrefill(el);
       const subj = el.querySelector('[name=subjectId]'), kind = el.querySelector('[name=kind]'), cnt = el.querySelector('[name=count]'), fd = el.querySelector('[name=firstDate]'), wd = el.querySelector('[name=weekday]'), rep = el.querySelector('[name=repeat]');
       const fillCount = () => { const s = by('subjects', subj.value); const k = kind.value.toLowerCase(); const n = /лекц/.test(k) ? s?.plannedLectureCount : /семинар/.test(k) ? s?.plannedSeminarCount : 0; cnt.value = n ? n : ''; };
       subj.addEventListener('change', fillCount); kind.addEventListener('input', fillCount); fillCount();
-      fd.addEventListener('change', () => { if (validISO(fd.value)) wd.value = String(Math.min(weekdayIdx(fd.value), 5)); });
+      fd.addEventListener('change', () => { if (validISO(fd.value)) wd.value = String(weekdayIdx(fd.value)); });
       rep.addEventListener('change', () => { el.querySelector('[data-only=dates]').classList.toggle('hidden', rep.value !== 'dates'); cnt.closest('.fld').classList.toggle('hidden', rep.value === 'dates'); });
-      lists.dates = mountDateList(el, 'dates'); lists.exclude = mountDateList(el, 'exclude');
+      lists.dates = mountDateList(el, 'dates',pre.dates||[]); lists.exclude = mountDateList(el, 'exclude',pre.exclude||[]);
+      if(pre.id){
+        for(const k of ['weekday','firstDate','start','end','room','repeat','count'])el.querySelector('[name="'+k+'"]').value=pre[k]??'';
+        el.querySelector('[name=slotSel]').value=pre.slot||'custom';
+        rep.dispatchEvent(new Event('change'));
+        el.querySelector('p').textContent='Изменится вся серия, включая прошлые занятия. Индивидуальные переносы и отмены будут сброшены.';
+      }
     },
     onSubmit: async (f, d) => {
       if (!d.subjectId) throw new Error('Выберите дисциплину.'); readTimes(d);
@@ -210,9 +216,14 @@ export function seriesSheet(pre = {}) {
         const count = d.count ? Number(d.count) : null;
         if (count != null && (!Number.isInteger(count) || count < 1 || count > 200)) throw new Error('Число занятий — целое от 1 до 200.');
         const wdn = Number(d.weekday);
+        if(['top','bottom'].includes(d.repeat)){
+          const start=nextWeekdayOnOrAfter(d.firstDate,wdn);
+          d.firstDate=parity(start)===(d.repeat==='top'?'Числитель':'Знаменатель')?start:addDays(start,7);
+          d.repeat='biweekly';
+        }
         def = { ...base, weekday: wdn, firstDate: nextWeekdayOnOrAfter(d.firstDate, wdn), repeat: d.repeat, dates: [], count, endDate: null };
       }
-      const { count } = await createSeries(def);
+      const { count } = await createSeries(def,pre.id);
       toast(def.count || def.repeat === 'dates' ? `Создано занятий: ${count}` : `Серия создана; занятия добавлены на ближайшие 4 месяца (${count})`);
     },
   });
@@ -220,7 +231,33 @@ export function seriesSheet(pre = {}) {
 act['series-list'] = () => {
   const sem = activeSemester();
   const list = state.series.filter((s) => s.semesterId === sem.id);
-  const row = (s) => { const evs = state.events.filter((e) => e.seriesId === s.id); return `<div class="item">${mark(subjectColor(s.subjectId))}<div class="grow"><div class="t">${esc(subjectName(s.subjectId))}</div><div class="s">${esc(kindLabel(s.kind))} · ${WD_SHORT[s.weekday]} ${s.start}–${s.end} · ${s.repeat === 'weekly' ? 'каждую неделю' : s.repeat === 'biweekly' ? 'через неделю' : 'выбранные даты'}<br>В календаре: ${evs.length}${s.count ? ` из ${s.count}` : ''}${s.source === 'import' ? ' · импорт' : ''}</div></div><button class="icon-btn" data-del="${s.id}" aria-label="Удалить серию">${icon('trash')}</button></div>`; };
+  const row = (s) => { const evs = state.events.filter((e) => e.seriesId === s.id); return `<div class="item">${mark(subjectColor(s.subjectId))}<div class="grow"><div class="t">${esc(subjectName(s.subjectId))}</div><div class="s">${esc(kindLabel(s.kind))} · ${WD_SHORT[s.weekday]} ${s.start}–${s.end} · ${s.repeat === 'weekly' ? 'каждую неделю' : s.repeat === 'biweekly' ? 'через неделю' : 'выбранные даты'}<br>В календаре: ${evs.length}${s.count ? ` из ${s.count}` : ''}${s.source === 'import' ? ' · импорт' : ''}</div></div><button class="icon-btn" aria-label="Изменить серию" data-series="${s.id}">${icon("edit")}</button><button class="icon-btn" data-del="${s.id}" aria-label="Удалить серию">${icon('trash')}</button></div>`; };
   sheet({ title: 'Серии занятий', hideSubmit: true, body: `<div id="sl">${list.map(row).join('') || emptyState('Серий нет. Создайте цикл занятий кнопкой «Цикл занятий».')}</div><p class="muted small" style="margin-top:8px">Удаление серии убирает все её занятия из календаря. Отдельное занятие можно перенести или отменить, не трогая серию.</p>`,
-    onMount: (el, rec) => el.addEventListener('click', async (e) => { const b = e.target.closest('[data-del]'); if (!b) return; if (await confirmDialog('Удалить серию и все её занятия из календаря?', { danger: true, okText: 'Удалить серию' })) { await deleteSeries(b.dataset.del); rec.close(); toast('Серия удалена'); } }) });
+    onMount: (el, rec) => el.addEventListener('click', async (e) => { const edit=e.target.closest('[data-series]'); if(edit){rec.close();seriesSheet(by('series',edit.dataset.series));return;} const b = e.target.closest('[data-del]'); if (!b) return; if (await confirmDialog('Удалить серию и все её занятия из календаря?', { danger: true, okText: 'Удалить серию' })) { await deleteSeries(b.dataset.del); rec.close(); toast('Серия удалена'); } }) });
 };
+
+import './ics.js';
+function parity(date){
+ const sem=activeSemester(), ref=sem.topWeek||sem.startDate||'2024-01-01';
+ return Math.round((Date.parse(weekStart(date))-Date.parse(weekStart(ref)))/604800000)%2?'Знаменатель':'Числитель';
+}
+act.baseweek=()=>{
+ const sem=activeSemester();
+ sheet({title:'Чередование недель',body:fld('Любая дата недели числителя',inp('topWeek',sem.topWeek||sem.startDate||todayISO(),'type="date" required'),'Меняет подписи и расчёт новых циклов. Существующие даты сохранятся.'),onSubmit:(_,d)=>put('semesters',{...sem,topWeek:d.topWeek})});
+};
+function swipe(view,date){
+ const root=document.querySelector('#view');
+ let x,y;
+ root.ontouchstart=e=>{x=e.touches.length===1?e.touches[0].clientX:0;y=e.touches[0].clientY};
+ root.ontouchend=e=>{
+  if(!location.hash.startsWith('#/plan')||!x||x<32||x>innerWidth-32||view==='list')return;
+  const dx=x-e.changedTouches[0].clientX;
+  if(Math.abs(dx)>75&&Math.abs(dx)>2*Math.abs(y-e.changedTouches[0].clientY))
+    go(['plan'],{v:view,d:view==='week'?addDays(date,7*Math.sign(dx)):addMonths(date,Math.sign(dx))});
+ };
+}
+function extra(){
+ const debts=activeTasks().filter(t=>!t.completed&&(t.makeup||t.dueDate&&t.dueDate<todayISO()));
+ return `<details class="card" style="margin-top:10px" ${debts.length?'open':''}><summary>Отработки и долги · ${debts.length}</summary>${debts.map(t=>`<button class="item" data-act="task-edit" data-id="${t.id}">${esc(t.title)} · ${t.dueDate||'без срока'}</button>`).join('')}<button class="btn sm" data-act="makeup">+ Отработка</button></details>
+ <details class="card"><summary>Календарь ICS</summary><p class="small">Экспорт занятий, экзаменов и открытых задач. Импорт отдельных занятий с временем начала и конца.</p><div class="btns"><label class="btn sm">Импорт<input type="file" hidden accept=".ics,text/calendar" data-onchange="ics-in"></label><button class="btn sm" data-act="ics-out">Экспорт</button></div></details>`;
+}

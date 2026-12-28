@@ -12,6 +12,7 @@ self.addEventListener('activate', (e) => {
 const codeLike = (u) => /\.(js|css|html|json|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/');
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if(req.headers.has("Authorization"))return;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;

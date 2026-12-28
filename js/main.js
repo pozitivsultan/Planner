@@ -15,7 +15,8 @@ let prevHash = '#/home', lastKey = '', raf = 0;
 function applyTheme() {
   const t = S.state.settings?.theme || 'light';
   document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', t === 'dark' ? '#1d1213' : '#f3ead9');
+  document.documentElement.dataset.form=S.state.settings.form==='earth'?'earth':'moon';
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
 }
 function shell() {
   $('tabbar').innerHTML = `<div class="in">${TABS.map(([k, l]) => `<a class="tab" data-tab="${k}" href="${href([k])}">${icon(k === 'study' ? 'study' : k)}<span>${l}</span></a>`).join('')}</div>`;
@@ -59,13 +60,19 @@ window.addEventListener('hashchange', (e) => { prevHash = e.oldURL ? '#' + e.old
 window.addEventListener('ap-render', render);
 window.addEventListener('unhandledrejection', (e) => { console.error(e.reason); toast(e.reason?.message || 'Произошла ошибка', true); });
 
+let lastUnread=0,lastMinute='';
 async function runReminders() {
+  const minute=Math.floor(Date.now()/60000);
+  if(lastMinute!==minute && ['home','plan','stats'].includes(parseHash().parts[0]) && !document.querySelector('.sheet') && !document.activeElement.matches('select,input')){
+    render();lastMinute=minute;
+  }
   try {
     const fresh = await checkReminders();
     const inbox = await loadInbox();
     setUnread(inbox.length);
     if (fresh.length) { toast(`Напоминание: ${fresh[0].title}`); }
-    if (fresh.length || inbox.length) rerender();
+    if (location.hash.startsWith('#/home') && inbox.length!==lastUnread) rerender();
+    lastUnread=inbox.length;
   } catch (e) { console.warn('reminders', e); }
 }
 

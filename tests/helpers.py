@@ -14,6 +14,6 @@ def serve(port=8765):
     return s
 URL = 'http://localhost:8765/index.html'
 def new_ctx(p, **kw):
-    b = p.chromium.launch()
+    b = p.chromium.launch(executable_path=os.getenv("CHROMIUM"))
     c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='ru-RU', timezone_id='Europe/Berlin', **kw)
     return b, c

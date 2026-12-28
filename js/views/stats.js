@@ -44,11 +44,50 @@ routes.stats = () => {
   const today = todayISO(), [wf, wt] = weekRange(today);
   const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6); return { sec: focusSeconds(d, d), label: WD_SHORT[weekdayIdx(d)], today: d === today }; });
   const focus = `<section class="card"><h2>Интеллектуальная работа</h2><div class="metrics"><div><b style="font-size:19px">${esc(fmtDuration(focusSeconds(today, today)))}</b><span>сегодня</span></div><div><b style="font-size:19px">${esc(fmtDuration(focusSeconds(wf, wt)))}</b><span>неделя</span></div><div><b style="font-size:19px">${esc(fmtDuration(semFocusSeconds()))}</b><span>семестр</span></div></div><div style="margin-top:10px">${barChart(days)}</div></section>`;
-  return { title: 'Статистика', tab: 'study', back: href(['study']), html: grades + tasksCard + focus };
+  return { title: 'Статистика', tab: 'study', back: href(['study']), html: grades + analytics(sel,all) + tasksCard + focus };
 };
 act['stats-subject'] = (el) => go(['stats'], el.value ? { s: el.value } : {});
 act['task-goal'] = () => {
   const sem = activeSemester();
   sheet({ title: 'Цель по задачам', body: fld('Сколько учебных задач выполнить за семестр', inp('goal', sem.taskGoal || '', 'type="number" min="0" max="9999" inputmode="numeric"'), '0 или пусто — цель не задана.'),
     onSubmit: async (f, d) => { const n = Number(d.goal || 0); if (!Number.isInteger(n) || n < 0 || n > 9999) throw new Error('Введите целое число от 0 до 9999.'); await put('semesters', { ...sem, taskGoal: n }); toast('Цель сохранена'); } });
+};
+
+import {isoDate,monthStart,addMonths,weekStart} from '../util.js';
+const sumTime=arr=>arr.reduce((a,b)=>a+(b.workSeconds||0),0);
+const local=stamp=>stamp?isoDate(new Date(stamp)):'';
+const avg=gs=>fmtAvg(gs.length?gs.reduce((a,g)=>a+g.v,0)/gs.length:null);
+function analytics(sel,grades){
+ const id=activeSemester().id,subjects=semSubjects(),today=todayISO();
+ const sessions=state.sessions.filter(s=>s.semesterId===id);
+ const done=activeTasks().filter(t=>t.completedAt);
+ const slots=state.seminars.filter(s=>(sel?s.subjectId===sel.id:subjects.some(x=>x.id===s.subjectId))&&(s.grade||s.absent||s.date&&s.date<=today));
+ const missed=slots.filter(s=>s.absent).length;
+ const row=(name,value)=>`<div class="item"><div class="grow">${esc(name)}</div><b>${esc(value)}</b></div>`;
+ const byDay=(a,b)=>sessions.filter(s=>local(s.startedAt)>=a&&local(s.startedAt)<b);
+ const productivity=(a,b)=>fmtDuration(sumTime(byDay(a,b)))+' · '+done.filter(t=>local(t.completedAt)>=a&&local(t.completedAt)<b).length;
+ const week=weekStart(today),month=monthStart(today);
+ const first=addDays(week,-77);
+ const cells=Array.from({length:84},(_,i)=>{
+   const d=addDays(first,i),seconds=sumTime(byDay(d,addDays(d,1))),n=done.filter(t=>local(t.completedAt)===d).length;
+   const label=fmtDate(d,'dmy')+' · '+fmtDuration(seconds)+' · задач '+n;
+   return `<button data-act="heat" aria-label="${label}" title="${label}" style="${seconds||n?'background:var(--accent);opacity:'+Math.min(1,.35+seconds/7200+n*.12):d>today?'visibility:hidden':''}"></button>`;
+ }).join('');
+ const total=grades.reduce((a,g)=>a+g.v,0);
+ return `<section class="card"><h2>Посещаемость · ${esc(sel?.name||'Все предметы')}</h2>
+ <h1>${slots.length?Math.round(100*(slots.length-missed)/slots.length)+'%':'—'}</h1>
+ <p class="small">Пропусков ${missed} из ${slots.length}. Прошедшие семинары без отметки о пропуске считаются посещёнными.</p>
+ <h2>Сколько нужно пятёрок?</h2>
+ <label class="fld">Целевой средний балл<input id="target" type="number" step="0.01" min="2" max="5" value="4.5"></label>
+ <button class="btn" data-act="forecast" data-count="${grades.length}" data-total="${total}">Рассчитать</button> <output id="forecast"></output></section>
+ <section class="card"><h2>Активность за 12 недель</h2><p class="small">Все предметы семестра · насыщенность зависит от времени фокуса и выполненных задач.</p><div class="heat">${cells}</div><div id="heatlabel" class="small">Нажми на день для подробностей</div></section>
+ <section class="card"><h2>Продуктивность</h2><p class="small">Время фокуса · закрытые задачи</p>
+ ${row('Эта неделя',productivity(week,addDays(week,7)))+row('Прошлая неделя',productivity(addDays(week,-7),week))+row('Этот месяц',productivity(month,addMonths(month,1)))+row('Прошлый месяц',productivity(addMonths(month,-1),month))}</section>
+ <section class="card"><h2>Подготовка по предметам</h2>${[...subjects,{name:'Без предмета',id:''}].map(s=>row(s.name,fmtDuration(sumTime(sessions.filter(x=>(x.subjectId||'')===s.id))))).join('')}</section>
+ <section class="card"><h2>Семестры</h2><p class="small">Средний балл · фокус · закрытые задачи</p>${state.semesters.map(s=>row('Семестр '+s.number,avg(semSubjects(s.id).flatMap(x=>gradeList(x.id)))+' · '+fmtDuration(sumTime(state.sessions.filter(x=>x.semesterId===s.id)))+' · '+state.tasks.filter(x=>x.semesterId===s.id&&x.completed).length)).join('')}</section>`;
+}
+act.heat=el=>document.getElementById('heatlabel').textContent=el.title;
+act.forecast=el=>{
+ const target=Number(document.getElementById('target').value),n=Number(el.dataset.count),gap=target*n-Number(el.dataset.total);
+ document.getElementById('forecast').textContent=target<2||target>5?'Введи от 2 до 5':!n?'Пока нет оценок':gap<=0?'Цель достигнута':target===5?'Точное 5 недостижимо':'Нужно пятёрок: '+Math.ceil(gap/(5-target)-1e-8);
 };

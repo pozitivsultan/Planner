@@ -1,9 +1,11 @@
 // Service Worker: офлайн-режим. Файлы приложения кэшируются при установке; код (js/css/html/json) берётся
 // из сети, если она есть, иначе из кэша — так обновления доходят сразу, а без сети всё работает.
-const VERSION = 'acf26edd825b';
+const VERSION = 'fb8906d8305a';
 const CACHE = 'academic-planner-' + VERSION;
 const PRECACHE = [
  "./",
+ "assets/earth.png",
+ "assets/moon.png",
  "assets/photo/dark-goals.webp",
  "assets/photo/dark-library.webp",
  "assets/photo/dark-plan.webp",
@@ -34,6 +36,7 @@ const PRECACHE = [
  "index.html",
  "js/backup.js",
  "js/calc.js",
+ "js/cloud.js",
  "js/core.js",
  "js/db.js",
  "js/main.js",
@@ -47,6 +50,7 @@ const PRECACHE = [
  "js/views/focus.js",
  "js/views/goals.js",
  "js/views/home.js",
+ "js/views/ics.js",
  "js/views/library.js",
  "js/views/plan.js",
  "js/views/settings.js",
@@ -65,6 +69,7 @@ self.addEventListener('activate', (e) => {
 const codeLike = (u) => /\.(js|css|html|json|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/');
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if(req.headers.has("Authorization"))return;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== location.origin) return;

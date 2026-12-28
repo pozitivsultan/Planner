@@ -25,7 +25,7 @@ class App:
     def __init__(self, p, now="2026-09-03T10:30:00+02:00", width=390, height=844, offline_ok=False):
         self.b, self.c = new_ctx(p)
         self.c.set_default_timeout(8000)
-        if width != 390: self.c.close(); self.b.close(); self.b = p.chromium.launch(); self.c = self.b.new_context(viewport={'width': width, 'height': height}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='ru-RU', timezone_id='Europe/Berlin')
+        if width != 390: self.c.close(); self.b.close(); self.b = p.chromium.launch(executable_path=os.getenv("CHROMIUM")); self.c = self.b.new_context(viewport={'width': width, 'height': height}, device_scale_factor=2, is_mobile=True, has_touch=True, locale='ru-RU', timezone_id='Europe/Berlin')
         self.pg = self.c.new_page(); self.errs = []
         self.pg.on('console', lambda m: self.errs.append(m.text) if m.type == 'error' else None)
         self.pg.on('pageerror', lambda e: self.errs.append('PAGEERROR ' + str(e)))
