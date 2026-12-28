@@ -1,6 +1,6 @@
 import {line,mount} from '../companion.js';
 import {saveSettings} from '../store.js';
-import { routes, act, href, theme, go } from '../core.js';
+import { routes, act, href, go } from '../core.js';
 import { state, activeSemester, eventsOn, eventsBetween, semSubjects, subjectColor, subjectName, by } from '../store.js';
 import { esc, todayISO, addDays, nowHM, fmtDate, WEEKDAYS, dayOfYear, fmtDuration, parseISO, MONTHS_GEN, kindLabel } from '../util.js';
 import { icon, mark, emptyState, sheet, toast } from '../ui.js';
@@ -21,12 +21,20 @@ const evRow = (e, showDate = false) => {
 
 routes.home = () => {
   const sem = activeSemester();
-  const today = todayISO(), d = parseISO(today), hr = new Date().getHours();
-  const greet = hr < 5 ? 'Доброй ночи' : hr < 12 ? 'Доброе утро' : hr < 18 ? 'Добрый день' : 'Добрый вечер';
-  const th = theme();
+  const today = todayISO(), d = parseISO(today);
   const earth=state.settings.form==='earth';
-  const hero=`<section class="portrait"><button class="still" aria-label="Коснуться персонажа"></button><canvas tabindex="0" role="button" aria-label="Коснитесь для реплики, стрелки для поворота"></canvas><div class="sky"><button class="swap" data-act="swap" aria-label="Сменить облик Дань Хэна">✦ &nbsp; ${earth?'Освободитель Пустошей':'Пожиратель Луны'} ⇄</button><button class="model3" data-act="models" aria-label="Настроить 3D-модели">3D</button><button class="icon-btn gear" data-act="inbox" aria-label="Напоминания">${icon('bell')}${unread?'<b class="badge bad">'+unread+'</b>':''}</button></div>
-  <button class="zoom3">В рост</button><button class="voice" data-act="phrase" aria-label="Другая реплика Дань Хэна"><small>ДАНЬ ХЭН &nbsp; ◇</small><strong>${greet}!</strong><span aria-live="polite">${esc(line())}</span></button></section>
+  const hero=`<section class="portrait">
+    <button class="still" aria-label="Коснуться персонажа"></button>
+    <canvas tabindex="0" role="button" aria-label="Коснитесь для реплики, стрелки для поворота"></canvas>
+    <div class="sky">
+      <button class="model3" data-act="models" aria-label="Настроить 3D-модели">3D</button>
+      <button class="icon-btn gear" data-act="inbox" aria-label="Напоминания">${icon('bell')}${unread?'<b class="badge bad">'+unread+'</b>':''}</button>
+    </div>
+    <button class="zoom3" aria-label="Показать в полный рост"></button>
+    <div class="dialogue">
+      <button class="swap" data-act="swap" aria-label="Сменить облик Дань Хэна"><b>Дань Хэн</b><span>${earth?'Освободитель Пустошей':'Пожиратель Луны'}</span><i aria-hidden="true">⇄</i></button>
+      <button class="voice" data-act="phrase" aria-label="Другая реплика Дань Хэна"><span aria-live="polite">${esc(line())}</span></button>
+    </div></section>
   <div class="dateline">${WEEKDAYS[(d.getDay()+6)%7]}, ${d.getDate()} ${MONTHS_GEN[d.getMonth()]} <small>${sem?'Семестр '+sem.number:''}</small></div>`;
   if (!sem) return { title: 'Главная', tab: 'home', after:mount, html: hero + `<div class="card"><h2>Начните с семестра</h2><p class="muted">Создайте семестр — дальше появятся дисциплины, расписание и журнал.</p><button class="btn primary" data-act="new-semester">Создать семестр</button></div>` };
 

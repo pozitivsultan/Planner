@@ -1,10 +1,11 @@
 // Service Worker: офлайн-режим. Файлы приложения кэшируются при установке; код (js/css/html/json) берётся
 // из сети, если она есть, иначе из кэша — так обновления доходят сразу, а без сети всё работает.
-const VERSION = '7c63f003e85c';
+const VERSION = 'e9b97b9b843d';
 const CACHE = 'academic-planner-' + VERSION;
 const PRECACHE = [
  "./",
  "assets/earth.png",
+ "assets/lake.webp",
  "assets/moon.png",
  "assets/photo/dark-goals.webp",
  "assets/photo/dark-library.webp",

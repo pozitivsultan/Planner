@@ -83,7 +83,7 @@ export async function mount(){
     if(token!==epoch){engine.release(root);return}
     box.classList.add('live');
     view=engine.display(canvas,root,touch,false);
-    box.querySelector('.zoom3').onclick=e=>{const far=view.zoom();box.classList.toggle('far',far);e.currentTarget.textContent=far?'Ближе':'В рост'};
+    box.querySelector('.zoom3').onclick=e=>{const far=view.zoom();box.classList.toggle('far',far);e.currentTarget.setAttribute('aria-label',far?'Вернуть портрет':'Показать в полный рост')};
   }catch(err){
     if(token!==epoch)return;
     box.classList.remove('live');toast('3D недоступно. Проверьте WebGL и файл модели.',true);

@@ -3,7 +3,28 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {MMDLoader} from 'three/examples/jsm/loaders/MMDLoader.js';
 import {unzipSync} from 'fflate';
 
-const flat=(map,opacity=1)=>new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.42,opacity,transparent:opacity<1});
+// Preserve the painted face while adding soft coloured edge light to the silhouette.
+function flat(map,opacity=1){
+  const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide,alphaTest:.42,opacity,transparent:opacity<1});
+  mat.onBeforeCompile=shader=>{
+    shader.uniforms.edgeTint={value:new T.Color(document.documentElement.dataset.form==='earth'?0xffce81:0x81ffef)};
+    shader.vertexShader='varying vec3 portraitNormal;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      #if defined(USE_SKINNING) || defined(USE_ENVMAP)
+        portraitNormal=normalize(transformedNormal);
+      #else
+        portraitNormal=normalize(normalMatrix*normal);
+      #endif
+      #include <project_vertex>`);
+    shader.fragmentShader='varying vec3 portraitNormal; uniform vec3 edgeTint;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      vec3 n=normalize(portraitNormal);
+      float rim=pow(1.-abs(n.z),3.);
+      float light=smoothstep(-.55,.55,dot(n,normalize(vec3(-.72,.6,.35))));
+      outgoingLight*=mix(vec3(.69,.75,.86),vec3(1.09,1.04,1.02),light);
+      outgoingLight+=edgeTint*rim*(.026+.23*light);
+      #include <opaque_fragment>`);
+  };
+  return mat;
+}
 export function release(root){
   const textures=new Set();
   root.traverse(o=>{
@@ -113,13 +134,14 @@ export function display(canvas,root,react,full){
   camera.position.z=5;
   function resize(){
     const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;
-    renderer.setPixelRatio(Math.min(devicePixelRatio,1.65,1100/Math.max(w,h)));
+    renderer.setPixelRatio(Math.min(devicePixelRatio,2.1,1280/Math.max(w,h)));
     renderer.setSize(w,h,false);
-    const bottom=canvas.parentElement.querySelector('.voice').offsetHeight+18;
-    const top=70;
-    const size=full?h/Math.max(120,h-top-bottom):.635;
+    const bottom=canvas.parentElement.querySelector('.voice').offsetHeight+20;
+    const top=56;
+    // Keep the crown clear of the controls and a consistent chest-up crop.
+    const size=full?h/Math.max(120,h-top-bottom):Math.max(.367,.237*h/w);
     camera.top=size;camera.bottom=-size;camera.right=size*w/h;camera.left=-camera.right;
-    camera.position.y=full?(top-bottom)*size/h:.56;camera.updateProjectionMatrix();last=-100;
+    camera.position.y=full?(top-bottom)*size/h:1-size+size*.13;camera.updateProjectionMatrix();last=-100;
   }
   const ro=new ResizeObserver(resize);ro.observe(canvas);ro.observe(canvas.parentElement.querySelector('.voice'));resize();
   const io=new IntersectionObserver(([e])=>visible=e.isIntersecting);io.observe(canvas);
@@ -129,10 +151,11 @@ export function display(canvas,root,react,full){
     last=now;
     const t=reduce.matches?0:now/1000,s=(now-stamp)/1000;
     const nod=reduce.matches||s>=1.5?0:Math.sin(s*Math.PI/1.5)**2;
-    rig.rotation.y=yaw+.045*Math.sin(.82*t);
+    rig.rotation.y=yaw-(full?0:.24)+.033*Math.sin(.82*t);
+    rig.position.x=full?0:.032;
     for(const {o,q,name} of poses){
       o.quaternion.copy(q);
-      if(/Head|頭/.test(name)){o.rotateX(.035*Math.sin(t*1.65)+nod*.14);o.rotateY(.09*Math.sin(t*.75)-.14*nod);o.rotateZ(.09*nod)}
+      if(/Head|頭/.test(name)){o.rotateX(.035*Math.sin(t*1.65)+nod*.095);o.rotateY((full?0:.14)+.055*Math.sin(t*.75)-.1*nod);o.rotateZ(.035+.07*nod)}
       else if(/Chest|上半身/.test(name)){o.rotateX(.021*Math.sin(t*1.65));o.rotateY(.022*Math.sin(t))}
       else if(/Tail/.test(name))o.rotateY(.065*Math.sin(t*1.6-Number(name[6])*.6));
       else o.rotateZ(.028*Math.sin(t*1.9+o.id)+.025*nod);
