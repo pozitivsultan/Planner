@@ -14,7 +14,7 @@ export const onChange = (fn) => { listeners.add(fn); return () => listeners.dele
 export const emit = () => listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
 
 export const DEFAULT_SETTINGS = () => ({
-  id: 'app', theme: 'light', semesterId: null, reminderTime: '09:00', examReminderDays: [7, 1], backupReminderDays: 7,
+  id: 'app', theme: 'dark', semesterId: null, reminderTime: '09:00', examReminderDays: [7, 1], backupReminderDays: 7,
   lastBackupAt: null, firstRunAt: nowISO(), focus: { work: 25, brk: 5, countdown: 45 }, calView: 'week', notifAsked: false,
 });
 

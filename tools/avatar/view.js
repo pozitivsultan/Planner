@@ -139,7 +139,7 @@ export function display(canvas,root,react,full){
     const bottom=canvas.parentElement.querySelector('.voice').offsetHeight+20;
     const top=56;
     // Keep the crown clear of the controls and a consistent chest-up crop.
-    const size=full?h/Math.max(120,h-top-bottom):Math.max(.367,.237*h/w);
+    const size=full?h/Math.max(120,h-top-bottom):Math.max(.292,.223*h/w);
     camera.top=size;camera.bottom=-size;camera.right=size*w/h;camera.left=-camera.right;
     camera.position.y=full?(top-bottom)*size/h:1-size+size*.13;camera.updateProjectionMatrix();last=-100;
   }
@@ -152,7 +152,7 @@ export function display(canvas,root,react,full){
     const t=reduce.matches?0:now/1000,s=(now-stamp)/1000;
     const nod=reduce.matches||s>=1.5?0:Math.sin(s*Math.PI/1.5)**2;
     rig.rotation.y=yaw-(full?0:.24)+.033*Math.sin(.82*t);
-    rig.position.x=full?0:.032;
+    rig.position.x=full?0:camera.right*.32;
     for(const {o,q,name} of poses){
       o.quaternion.copy(q);
       if(/Head|頭/.test(name)){o.rotateX(.035*Math.sin(t*1.65)+nod*.095);o.rotateY((full?0:.14)+.055*Math.sin(t*.75)-.1*nod);o.rotateZ(.035+.07*nod)}

@@ -1,8 +1,9 @@
+import {speak,silence,toggleSpeech} from './voice.js';
 import {act,rerender} from './core.js';
 import {sheet,toast,confirmDialog} from './ui.js';
-import {state} from './store.js';
+import {state,eventsOn} from './store.js';
 import {activeTasks,focusSeconds} from './calc.js';
-import {todayISO,dayOfYear} from './util.js';
+import {todayISO,dayOfYear,nowHM} from './util.js';
 
 const forms={moon:'Пожиратель Луны',earth:'Освободитель Пустошей'};
 const current=()=>state.settings.form==='earth'?'earth':'moon';
@@ -34,6 +35,10 @@ function options(){
   const done=tasks.filter(t=>t.completed&&t.completedAt?.slice(0,10)===today).length;
   const due=tasks.find(t=>!t.completed&&t.dueDate===today);
   const minutes=Math.floor(focusSeconds(today,today)/60);
+  const now=nowHM(),up=eventsOn(today).find(e=>e.status!=='cancelled'&&e.end>now);
+  const mins=x=>Number(x.slice(0,2))*60+Number(x.slice(3));
+  if(up&&up.start>now&&mins(up.start)-mins(now)===30)list.push('До пары полчаса. Успеем повторить одну тему?');
+  else if(up&&up.start>now&&mins(up.start)-mins(now)<=10)list.push('Скоро пара. Всё с собой?');
   if(hour>=22||hour<5)list.push('Уже поздно. Запиши первый шаг на завтра и дай себе выспаться.');
   if(done)list.push('Сегодня выполнено задач — '+done+'. Давай на минуту остановимся и заметим этот успех.');
   if(minutes>=25)list.push('Сегодня уже '+minutes+' мин сосредоточенной работы. Как насчёт разминки?');
@@ -45,11 +50,17 @@ function options(){
 export function line(){
   const list=options();return list[pos[current()]%list.length];
 }
+act.sound=button=>{
+  if(toggleSpeech(button))act.phrase();
+  else toast('Озвучка выключена',false,1200);
+};
 act.phrase=e=>{
   const label=document.querySelector('.voice span');if(!label)return;
-  const list=options(),id=current();
-  preceding=label.textContent;
-  do{label.textContent=list[++pos[id]%list.length]}while(label.textContent===preceding);
+  if(!speak(label)){
+    const list=options(),id=current();
+    preceding=label.textContent;
+    do{label.textContent=list[++pos[id]%list.length]}while(label.textContent===preceding);
+  }
   view?.nod();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     label.animate([{opacity:.1,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:280});
@@ -68,7 +79,7 @@ function touch(e){
   }
 }
 export function unmount(){
-  epoch++;view?.dispose();view=null;
+  silence();epoch++;view?.dispose();view=null;
 }
 export async function mount(){
   const canvas=document.querySelector('.portrait canvas'),id=current(),token=epoch;

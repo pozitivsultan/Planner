@@ -9,7 +9,7 @@ import { icon, toast, closeAllSheets, openFile } from './ui.js';
 import { checkReminders, loadInbox } from './reminders.js';
 import { todayISO, addDays, esc } from './util.js';
 
-const TABS = [['home', 'Главная'], ['plan', 'План'], ['study', 'Учёба'], ['library', 'Библиотека'], ['goals', 'Цели']];
+const TABS = [['home','Сегодня'],['plan','План'],['add','Добавить'],['tasks','Задачи'],['study','Учёба']];
 const $ = (id) => document.getElementById(id);
 let prevHash = '#/home', lastKey = '', raf = 0;
 
@@ -20,7 +20,7 @@ function applyTheme() {
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', getComputedStyle(document.documentElement).getPropertyValue("--bg").trim());
 }
 function shell() {
-  $('tabbar').innerHTML = `<div class="in">${TABS.map(([k, l]) => `<a class="tab" data-tab="${k}" href="${href([k])}">${icon(k === 'study' ? 'study' : k)}<span>${l}</span></a>`).join('')}</div>`;
+  $('tabbar').innerHTML = `<div class="in">${TABS.map(([k, l]) => k==='add'?`<button data-act="quick-task" class="tab new-day" aria-label="Новая задача на сегодня"><span>${icon('plus')}</span></button>`:`<a class="tab" data-tab="${k}" href="${href(k==='tasks'?['study','tasks']:[k])}">${icon(k === 'study' ? 'study' : k)}<span>${l}</span></a>`).join('')}</div>`;
 }
 function render() {
   cancelAnimationFrame(raf);
@@ -31,6 +31,7 @@ function doRender() {
   applyTheme();
   const { parts, query } = parseHash();
   const key = parts[0] || 'home';
+  document.documentElement.dataset.page=key;
   let r;
   try { r = (routes[key] || routes.home)(parts, query); }
   catch (e) { console.error(e); r = { title: 'Ошибка', html: `<div class="notice bad">Не удалось показать экран: ${esc(e.message)}</div><a class="btn" href="#/home">На главную</a>` }; }
@@ -39,7 +40,7 @@ function doRender() {
   const y = window.scrollY, hash = location.hash;
   $('view').innerHTML = r.html;
   document.title = `${r.title} — Academic Planner`;
-  const cur = r.tab || key;
+  const cur = key==='study'&&parts[1]==='tasks'?'tasks':r.tab||key;
   document.querySelectorAll('.tab').forEach((t) => (t.dataset.tab === cur ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current')));
   if (hash !== lastKey) window.scrollTo(0, 0); else window.scrollTo(0, y);
   lastKey = hash;

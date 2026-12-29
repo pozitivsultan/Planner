@@ -98,3 +98,8 @@ act['focus-edit'] = (el) => {
     onMount: (e, r) => e.querySelector('[data-del]').addEventListener('click', async () => { if (await confirmDialog('Удалить сессию из истории?', { danger: true, okText: 'Удалить' })) { await del('sessions', h.id); r.close(); } }),
     onSubmit: async (f, d) => { const m = Number(d.min); if (!Number.isInteger(m) || m < 0 || m > 1440) throw new Error('Минуты: целое число от 0 до 1440.'); await put('sessions', { ...h, workSeconds: m * 60 }); } });
 };
+
+act['quick-focus']=async()=>{
+  if(!A)await start('pomodoro','');
+  location.hash=href(['focus']);
+};

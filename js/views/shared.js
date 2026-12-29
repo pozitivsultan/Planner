@@ -19,22 +19,24 @@ export function readReminders(d) {
 }
 
 act.makeup=()=>taskSheet(null,true);
-export function taskSheet(id,makeup=false) {
+export function taskSheet(id,makeup=false,defaultDate='') {
   const t = id ? by('tasks', id) : null;
   sheet({
     title: t ? 'Задача' : 'Новая задача',
     body: `${fld('Название', inp('title', t?.title || '', 'type="text" required maxlength="200"'))}
       ${fld('Дисциплина (необязательно)', subjectOptions(t?.subjectId || ''))}
-      ${fld('Срок выполнения (необязательно)', inp('dueDate', t?.dueDate || '', 'type="date"'))}
+      ${fld('Срок выполнения (необязательно)', inp('dueDate', t?.dueDate ?? defaultDate, 'type="date"'))}
+      ${fld('Сдать до (необязательно)', inp('dueTime', t?.dueTime || '', 'type="time"'))}
       <label class="check"><input type="checkbox" name="makeup" ${makeup||t?.makeup?'checked':''}>Отработка</label>${reminderFields(t?.reminders)}
       ${t ? `<button type="button" class="btn danger block" data-del>Удалить задачу</button>` : ''}`,
     onMount: (el, r) => el.querySelector('[data-del]')?.addEventListener('click', async () => { if (await confirmDialog('Удалить эту задачу?', { danger: true, okText: 'Удалить' })) { await del('tasks', t.id); r.close(); toast('Задача удалена'); } }),
     onSubmit: async (f, d) => {
       const title = d.title.trim(); if (!title) throw new Error('Введите название задачи.');
+      if(d.dueTime&&!d.dueDate)throw new Error('Для времени сдачи выберите дату.');
       if (d.dueDate && !validISO(d.dueDate)) throw new Error('Некорректная дата.');
       const rem = d.dueDate ? readReminders(d) : readReminders(d).filter((r) => r.kind === 'custom');
       if (!d.dueDate && readReminders(d).some((r) => r.kind !== 'custom')) throw new Error('Напоминания «за N дней» требуют срока выполнения.');
-      await put('tasks', { ...(t || { semesterId: activeSemester()?.id || '', completed: false, completedAt: null }), makeup:!!d.makeup, title, subjectId: d.subjectId || '', dueDate: d.dueDate || '', reminders: rem });
+      await put('tasks', { ...(t || { semesterId: activeSemester()?.id || '', completed: false, completedAt: null }), makeup:!!d.makeup, title, subjectId: d.subjectId || '', dueDate: d.dueDate || '', dueTime:d.dueTime||'', reminders: rem });
       toast(t ? 'Задача сохранена' : 'Задача добавлена');
     },
   });

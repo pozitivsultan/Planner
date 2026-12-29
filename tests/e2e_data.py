@@ -83,6 +83,7 @@ def t_migration(p):
 @T('Тема Light/Dark сохраняется после перезагрузки и меняет цвета')
 def t_theme(p):
     a = App(p).semester(3); a.go('#/settings')
+    a.pg.click('[data-act=theme][data-v=light]'); a.pg.wait_for_timeout(300)
     c1 = a.js("getComputedStyle(document.body).backgroundColor"); a.pg.click('[data-act=theme][data-v=dark]'); a.pg.wait_for_timeout(300)
     c2 = a.js("getComputedStyle(document.body).backgroundColor"); ok(c1 != c2, 'цвет фона не изменился'); eq(a.js("document.documentElement.dataset.theme"), 'dark')
     a.reload(); eq(a.js("document.documentElement.dataset.theme"), 'dark'); eq(a.js("getComputedStyle(document.body).backgroundColor"), c2)

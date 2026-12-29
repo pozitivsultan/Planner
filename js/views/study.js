@@ -30,8 +30,8 @@ routes.study = (parts) => {
 function studyHome() {
   const subs = semSubjects();
   const th = theme();
-  const tile = (img, label, to) => `<a class="tile" href="${to}"><img src="assets/photo/${th}-${img}.webp" alt="" width="135" height="150" loading="lazy">${label}</a>`;
-  return { title: 'Учёба', tab: 'study', html: `<div class="tiles">${tile('study', 'Журнал', href(['study', 'journal']))}${tile('tasks', 'Задачи', href(['study', 'tasks']))}${tile('stats', 'Статистика', href(['stats']))}${tile('timer', 'Фокус', href(['focus']))}</div>
+  const tile = (img, label, to) => `<a class="tile" href="${to}">${icon(img)}${label}</a>`;
+  return { title: 'Учёба', tab: 'study', html: `<div class="tiles campus">${tile('study', 'Журнал', href(['study', 'journal']))}${tile('folder','Файлы',href(['library']))}${tile('goals','Цели',href(['goals']))}${tile('stats', 'Статистика', href(['stats']))}${tile('timer', 'Фокус', href(['focus']))}</div>
     <section class="card"><div class="hd"><h2>Дисциплины</h2><button class="more" data-act="subject-new">+ Добавить</button></div>${subs.length ? subs.map((s) => { const a = subjectAverage(s.id); return `<a class="item" href="${href(['study', 'subject', s.id])}">${mark(s.color, true)}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.teacher || 'преподаватель не указан')}${s.examDate ? ' · зачёт/экзамен ' + esc(fmtDate(s.examDate, 'short')) : ''}</div></div>${a.avg != null ? `<span class="badge">ср. ${fmtAvg(a.avg)}</span>` : ''}</a>`; }).join('') : emptyState('<b>Дисциплин пока нет.</b> Добавьте первую кнопкой выше или импортируйте расписание: «Настройки → Импорт расписания».')}</section>` };
 }
 
@@ -193,6 +193,6 @@ function subjectSheet(id) {
 function tasksScreen() {
   const all = activeTasks();
   const open = sortBy(all.filter((t) => !t.completed), (t) => t.dueDate || '9999'), done = all.filter((t) => t.completed).sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
-  const row = (t) => `<div class="item ${t.completed ? 'done' : ''}"><label class="check"><input type="checkbox" data-act="task-toggle" data-id="${t.id}" ${t.completed ? 'checked' : ''} aria-label="Выполнено"></label><button class="grow" style="text-align:left;background:none;border:0;padding:0;cursor:pointer" data-act="task-edit" data-id="${t.id}"><div class="t">${esc(t.title)}</div><div class="s">${t.subjectId ? esc(by('subjects', t.subjectId)?.name || '') + ' · ' : ''}${t.dueDate ? 'до ' + esc(fmtDate(t.dueDate, 'wd')) + (!t.completed && t.dueDate < todayISO() ? ' · просрочено' : '') : 'без срока'}</div></button></div>`;
+  const row = (t) => `<div class="item ${t.completed ? 'done' : ''}"><label class="check"><input type="checkbox" data-act="task-toggle" data-id="${t.id}" ${t.completed ? 'checked' : ''} aria-label="Выполнено"></label><button class="grow" style="text-align:left;background:none;border:0;padding:0;cursor:pointer" data-act="task-edit" data-id="${t.id}"><div class="t">${esc(t.title)}</div><div class="s">${t.subjectId ? esc(by('subjects', t.subjectId)?.name || '') + ' · ' : ''}${t.dueDate ? 'до ' + esc(fmtDate(t.dueDate, 'wd')) + (t.dueTime?' · '+esc(t.dueTime):'') + (!t.completed && t.dueDate < todayISO() ? ' · просрочено' : '') : 'без срока'}</div></button></div>`;
   return { title: 'Задачи', back: href(['study']), tab: 'study', html: `<section class="card">${open.length ? open.map(row).join('') : emptyState('Открытых задач нет. Добавьте учебную задачу со сроком — она появится на главной и в календаре.')}</section>${done.length ? `<details class="card"><summary>Выполнено: ${done.length}</summary>${done.map(row).join('')}</details>` : ''}${addBtn('task-new', 'Новая задача')}` };
 }
