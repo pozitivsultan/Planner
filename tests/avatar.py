@@ -40,7 +40,8 @@ with sync_playwright() as p:
     page.click('.model3')
     page.click('[data-remove=moon]')
     page.locator('.sheet').last.locator('[type=submit]').click()
-    page.wait_for_selector('.still')
+    page.wait_for_selector('.sheet',state='detached')
+    page.wait_for_selector('.live canvas')
     assert not errors, errors
     browser.close()
     print('3D import, touch, drag, offline, switch and removal OK')

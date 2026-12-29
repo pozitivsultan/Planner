@@ -400,3 +400,19 @@ button:active,a:active{opacity:.76}
 .portrait .sound{position:absolute;top:calc(78px + var(--safe-t));left:53px;width:44px;height:44px;display:grid;place-items:center;cursor:pointer;background:transparent;color:white;border:0;border-radius:50%;z-index:2}
 .sound svg{width:20px;height:20px;filter:drop-shadow(0 1px 3px #001)}
 .sound[aria-pressed=true] .mute,.sound[aria-pressed=false] .waves{display:none}
+.focus-music,.track-row,.music-open{display:flex;align-items:center;gap:8px}
+.focus-music{flex-wrap:wrap}
+.focus-music [hidden]{display:none}
+.focus-music input{width:100%;accent-color:var(--accent)}
+.music-open,.track-row .item{flex:1;min-width:0;text-align:left}
+.music-open{border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:0}
+.music-open span,.track-row .item>span{font-size:21px;color:var(--accent)}
+.music-open div{min-width:0}
+.music-open strong,.music-open small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-open small{color:var(--ink2);margin-top:5px;font-size:12px}
+.music-tags{display:flex;gap:6px;overflow:auto;padding:10px 0}
+.music-tags button{white-space:nowrap;flex:none;font-size:12px}
+.music-tags [aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.track-row small{color:var(--accent);font-size:11px;overflow-wrap:anywhere}
+.track-row .t{overflow-wrap:anywhere}
+.track-row .icon-btn{font-size:22px}

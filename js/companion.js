@@ -81,13 +81,24 @@ function touch(e){
 export function unmount(){
   silence();epoch++;view?.dispose();view=null;
 }
+let moonFile;
+const moonOff=()=>localStorage.getItem('planner-moon-portrait')==='1';
+async function builtInMoon(){
+  moonFile??=fetch(new URL('../assets/moon.glb',import.meta.url)).then(r=>{
+    if(!r.ok)throw Error('Модель не загружена');
+    return r.blob();
+  }).catch(err=>{moonFile=null;throw err;});
+  return moonFile;
+}
 export async function mount(){
   const canvas=document.querySelector('.portrait canvas'),id=current(),token=epoch;
   if(!canvas)return;
   const box=canvas.parentElement;
   box.querySelector('.still').onclick=touch;
   try{
-    const file=await local(id);if(!file||token!==epoch)return;
+    if(id==='moon'&&moonOff())return;
+    const file=await local(id) || (id==='moon'?await builtInMoon():null);
+    if(!file||token!==epoch)return;
     const engine=await import('./view3d.js');
     if(token!==epoch)return;
     const root=await engine.decode(file);
@@ -119,10 +130,12 @@ act.models=async()=>{
     const saved=files[i],earth=id==='earth';
     return `<section class="card">
       <h3>${forms[id]}</h3>
-      <p class="small">${saved?'На устройстве · '+(saved.size/1048576).toFixed(1)+' МБ':earth?'Архив Bilibili · 12,7 МБ':'GLB со встроенными текстурами'}</p>
+      <p class="small">${saved?'На устройстве · '+(saved.size/1048576).toFixed(1)+' МБ':earth?'Архив Bilibili · 12,7 МБ':'Встроенная 3D-модель · 11,9 МБ'}</p>
       ${earth&&!saved?`<button type="button" class="btn primary block" data-terra>Подключить 3D с Bilibili</button>
       <p class="small muted">Если ZIP уже скачан, выберите WzmqppcTIx.zip без распаковки.</p>`:''}
-      <p role="status" data-status="${id}" class="small"></p>
+      ${earth?'':`<button type="button" class="btn primary block" data-moon>${moonOff()||current()!=='moon'?'Показать Пожирателя Луны в 3D':'Перейти к портрету'}</button>
+      <p class="small muted">Встроенная модель · <a href="https://sketchfab.com/3d-models/star-rail-dan-heng-imbibitor-lunae-f886fed61987429eb5195bfaed4ecd50" target="_blank" rel="noopener">X9_YT</a> · MMD migusama · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY</a> · адаптация GLB</p>`}
+      <p role="status"  data-status="${id}" class="small"></p>
       <button type="button" class="btn ${!earth&&!saved?'primary':''}" data-pick="${id}">${saved?'Заменить':earth?'Выбрать ZIP':'Выбрать файл'}</button>
       <input hidden type="file" accept=".glb,.zip,application/zip,application/x-zip-compressed,model/gltf-binary" data-model="${id}">
       ${saved?'<button type="button" class="btn" data-remove="'+id+'">Удалить</button>':''}
@@ -155,6 +168,7 @@ act.models=async()=>{
       const engine=await import('./view3d.js');await engine.validate(file);
       if(!form.isConnected)return;
       await local(id,file);
+      if(id==='moon')localStorage.removeItem('planner-moon-portrait');
       dialog.close();
       if(id!==current())await (await import('./store.js')).saveSettings({form:id});
       rerender();toast('Модель сохранена на устройстве');
@@ -167,11 +181,18 @@ act.models=async()=>{
     e.target.value='';return install(e.target.dataset.model,file);
   };
   form.onclick=async e=>{
+    if(e.target.matches('[data-moon]')){
+      const hide=current()==='moon'&&!moonOff();
+      localStorage.setItem('planner-moon-portrait',hide?'1':'0');
+      dialog.close();
+      if(current()!=='moon')await (await import('./store.js')).saveSettings({form:'moon'});
+      rerender();return;
+    }
     if(e.target.matches('[data-terra]'))return install('earth');
     if(e.target.dataset.pick)return form.querySelector('[data-model="'+e.target.dataset.pick+'"]').click();
     const id=e.target.dataset.remove;
-    if(id&&await confirmDialog('Для этого облика снова будет показан портрет.', {title:'Удалить модель?',okText:'Удалить',danger:true})){
-      await local(id,null);dialog.close();rerender();
+    if(id&&await confirmDialog(id==='moon'?'Удалить свою модель и вернуть встроенную?':'Для этого облика снова будет показан портрет.', {title:'Удалить модель?',okText:'Удалить',danger:true})){
+      await local(id,null);if(id==='moon')localStorage.removeItem('planner-moon-portrait');dialog.close();rerender();
     }
   };
 };
