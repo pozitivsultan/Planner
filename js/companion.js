@@ -3,11 +3,12 @@ import {act,rerender} from './core.js';
 import {sheet,toast,confirmDialog} from './ui.js';
 import {state,eventsOn} from './store.js';
 import {activeTasks,focusSeconds} from './calc.js';
-import {todayISO,dayOfYear,nowHM} from './util.js';
+import {todayISO,isoDate,dayOfYear,nowHM} from './util.js';
 
 const forms={moon:'Пожиратель Луны',earth:'Освободитель Пустошей'};
 const current=()=>state.settings.form==='earth'?'earth':'moon';
-let db,view,epoch=0;
+let db,view,epoch=0,revision=0,stopWaiting;
+export const portraitKey=()=>current()+':'+revision;
 async function local(id,value){
   db??=new Promise((resolve,reject)=>{
     const req=indexedDB.open('planner-local-portraits',1);
@@ -32,7 +33,7 @@ const pos={moon:0,earth:0};
 let preceding='';
 function options(){
   const today=todayISO(),tasks=activeTasks(),hour=new Date().getHours(),list=[];
-  const done=tasks.filter(t=>t.completed&&t.completedAt?.slice(0,10)===today).length;
+  const done=tasks.filter(t=>t.completed&&t.completedAt&&isoDate(new Date(t.completedAt))===today).length;
   const due=tasks.find(t=>!t.completed&&t.dueDate===today);
   const minutes=Math.floor(focusSeconds(today,today)/60);
   const now=nowHM(),up=eventsOn(today).find(e=>e.status!=='cancelled'&&e.end>now);
@@ -56,6 +57,7 @@ act.sound=button=>{
 };
 act.phrase=e=>{
   const label=document.querySelector('.voice span');if(!label)return;
+  label.parentElement.dataset.touched='1';
   if(!speak(label)){
     const list=options(),id=current();
     preceding=label.textContent;
@@ -79,6 +81,7 @@ function touch(e){
   }
 }
 export function unmount(){
+  stopWaiting?.();stopWaiting=null;
   silence();epoch++;view?.dispose();view=null;
 }
 let moonFile;
@@ -90,11 +93,28 @@ async function builtInMoon(){
   }).catch(err=>{moonFile=null;throw err;});
   return moonFile;
 }
-export async function mount(){
+export function mount(){
   const canvas=document.querySelector('.portrait canvas'),id=current(),token=epoch;
   if(!canvas)return;
   const box=canvas.parentElement;
   box.querySelector('.still').onclick=touch;
+  // Defer texture decoding while onboarding or quickly navigating away.
+  const overlays=document.getElementById('sheet-root');
+  let timer;
+  const observer=new MutationObserver(prepare);
+  observer.observe(overlays,{childList:true});
+  stopWaiting=()=>{clearTimeout(timer);observer.disconnect()};
+  function prepare(){
+    clearTimeout(timer);
+    if(!overlays.childElementCount)timer=setTimeout(()=>{
+      stopWaiting?.();stopWaiting=null;
+      if(token===epoch&&canvas.isConnected)loadModel(canvas,id,token);
+    },280);
+  }
+  prepare();
+}
+async function loadModel(canvas,id,token){
+  const box=canvas.parentElement;
   try{
     if(id==='moon'&&moonOff())return;
     const file=await local(id) || (id==='moon'?await builtInMoon():null);
@@ -167,7 +187,7 @@ act.models=async()=>{
       status.textContent='Проверяю модель…';
       const engine=await import('./view3d.js');await engine.validate(file);
       if(!form.isConnected)return;
-      await local(id,file);
+      await local(id,file);revision++;
       if(id==='moon')localStorage.removeItem('planner-moon-portrait');
       dialog.close();
       if(id!==current())await (await import('./store.js')).saveSettings({form:id});
@@ -183,7 +203,7 @@ act.models=async()=>{
   form.onclick=async e=>{
     if(e.target.matches('[data-moon]')){
       const hide=current()==='moon'&&!moonOff();
-      localStorage.setItem('planner-moon-portrait',hide?'1':'0');
+      localStorage.setItem('planner-moon-portrait',hide?'1':'0');revision++;
       dialog.close();
       if(current()!=='moon')await (await import('./store.js')).saveSettings({form:'moon'});
       rerender();return;
@@ -192,7 +212,7 @@ act.models=async()=>{
     if(e.target.dataset.pick)return form.querySelector('[data-model="'+e.target.dataset.pick+'"]').click();
     const id=e.target.dataset.remove;
     if(id&&await confirmDialog(id==='moon'?'Удалить свою модель и вернуть встроенную?':'Для этого облика снова будет показан портрет.', {title:'Удалить модель?',okText:'Удалить',danger:true})){
-      await local(id,null);if(id==='moon')localStorage.removeItem('planner-moon-portrait');dialog.close();rerender();
+      await local(id,null);revision++;if(id==='moon')localStorage.removeItem('planner-moon-portrait');dialog.close();rerender();
     }
   };
 };

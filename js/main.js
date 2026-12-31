@@ -1,4 +1,4 @@
-import {unmount} from "./companion.js";
+import {unmount,portraitKey} from "./companion.js";
 import * as S from './store.js';
 import { act, routes, parseHash, href, rerender } from './core.js';
 import './views/home.js'; import './views/plan.js'; import './views/study.js'; import './views/library.js';
@@ -27,7 +27,9 @@ function render() {
   raf = requestAnimationFrame(doRender);
 }
 function doRender() {
-  unmount();
+  const previous=document.querySelector('#view .portrait');
+  const reuse=previous && previous.dataset.key===portraitKey() && parseHash().parts[0]==='home';
+  if(!reuse)unmount();
   applyTheme();
   const { parts, query } = parseHash();
   const key = parts[0] || 'home';
@@ -44,7 +46,19 @@ function doRender() {
   document.querySelectorAll('.tab').forEach((t) => (t.dataset.tab === cur ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current')));
   if (hash !== lastKey) window.scrollTo(0, 0); else window.scrollTo(0, y);
   lastKey = hash;
-  r.after?.();
+  const portrait=document.querySelector('#view .portrait');
+  if(reuse && portrait){
+    // Retain camera angle, running idle action and playing line during dashboard refreshes.
+    for(const selector of ['.sky','.date-hero'])
+      previous.querySelector(selector).replaceWith(portrait.querySelector(selector));
+    if(!previous.querySelector('.voice').dataset.touched)
+      previous.querySelector('.voice span').textContent=portrait.querySelector('.voice span').textContent;
+    portrait.replaceWith(previous);
+  }else{
+    if(reuse)unmount();
+    if(portrait)portrait.dataset.key=portraitKey();
+    r.after?.();
+  }
 }
 
 document.addEventListener('click', (e) => {

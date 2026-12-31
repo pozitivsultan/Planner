@@ -3,6 +3,9 @@ import { esc, fmtBytes, PALETTE } from './util.js';
 import { state, addFileRecord, getBlob, removeFileOps, by, semSubjects, activeSemester } from './store.js';
 
 const P = {
+  expand:'<path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>',
+  collapse:'<path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/>',
+  switchForm:'<path d="M4 8h15l-4-4M20 16H5l4 4"/>',
   clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   book:'<path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14"/>',
   location:'<path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/>',

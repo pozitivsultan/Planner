@@ -24,7 +24,7 @@ with sync_playwright() as p:
     a.c.clock.set_fixed_time('2026-09-05T10:30:00+02:00')
     a.js("document.dispatchEvent(new Event('visibilitychange'))")
     q.wait_for_timeout(500)
-    assert '5 сентября' in q.inner_text('.dateline')
+    assert '5 сентября' in q.inner_text('.date-hero')
     assert a.js("async()=> (await (await import('./js/reminders.js')).loadInbox()).filter(x=>x.title.includes('Отчёт')).length")==2
     a.go('#/library')
     q.fill('#lib-q','пример')
