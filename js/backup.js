@@ -80,7 +80,7 @@ export async function restoreBackup(info) {
   if (!info.ok) throw new Error('Копия не прошла проверку.');
   const data = structuredClone(info.data);
   migrateData(data, info.manifest.schemaVersion ?? 0);
-  const ops = [];
+  const ops = [['del','meta','changes']];
   for (const s of STORES) if (s !== 'meta') ops.push(['clear', s]);
   for (const s of MEM_STORES) for (const r of data[s] || []) ops.push(['put', s, r]);
   for (const r of data.settings || []) ops.push(['put', 'settings', r]);

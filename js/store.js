@@ -67,7 +67,7 @@ export async function reload() {
 }
 
 /** Применить пачку операций атомарно. Память обновляется только после успешной записи. */
-export async function commit(ops, { silent = false } = {}) {
+export async function commit(ops, { silent = false, history = !silent } = {}) {
   const stamp = nowISO();
   const prepared = ops.map((o) => {
     if (o[0] === 'put' && o[1] !== 'blobs' && o[1] !== 'meta') {
@@ -75,7 +75,7 @@ export async function commit(ops, { silent = false } = {}) {
     }
     return o;
   });
-  await commitOps(db, prepared);
+  await commitOps(db, prepared, history);
   for (const [kind, store, arg] of prepared) {
     if (store === 'settings') { if (kind === 'put') state.settings = arg; continue; }
     if (!MEM_STORES.includes(store)) continue;

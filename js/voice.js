@@ -23,7 +23,7 @@ export function soundButton(){
 
 export function silence(){
   player?.pause();
-  player=null;
+  player=null;duckVoice(false);
 }
 document.addEventListener('visibilitychange',()=>{ if(document.hidden)silence(); });
 export function toggleSpeech(button){
@@ -40,10 +40,26 @@ export function speak(label){
   const order=h>=22||h<5?[4,5,1,2,3]:h<12?[0,1,2,3]:[1,2,3];
   last=order[(order.indexOf(last)+1)%order.length];
   label.textContent=lines[last];
+  playLine(last);
+  return true;
+}
+function playLine(index){
   silence();
-  const clip=player=new Audio(new URL('../assets/voice/'+last+'.mp3',import.meta.url));
+  const clip=player=new Audio(new URL('../assets/voice/'+index+'.mp3',import.meta.url));
+  clip.addEventListener('playing',()=>{if(player===clip)duckVoice(true)});
+  for(const event of ['pause','ended','error'])clip.addEventListener(event,()=>{if(player===clip)duckVoice(false)});
   clip.play().catch(()=>{
+    if(player===clip)duckVoice(false);
     if(player===clip)toast('Не удалось воспроизвести голос. Реплика доступна в тексте.',true);
   });
   return true;
+}
+
+function duckVoice(value){window.dispatchEvent(new CustomEvent('planner-voice',{detail:value}))}
+export function praise(){
+  const label=document.querySelector('.chamber .voice span');
+  if(!label)return;
+  label.parentElement.dataset.touched='1';
+  label.textContent=lines[3];
+  if(enabled)playLine(3);
 }

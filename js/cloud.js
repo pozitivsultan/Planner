@@ -1,3 +1,4 @@
+import {checkpoint} from './safety.js';
 import {act} from './core.js';
 import {sheet,toast,confirmDialog} from './ui.js';
 import {createBackup,inspectBackup,restoreBackup,downloadBlob} from './backup.js';
@@ -45,6 +46,7 @@ async function sync(mode='auto'){
    const info=await inspectBackup(await remote.res.blob());
    if(!info.ok||remote.v!==v)throw Error('Архив повреждён или изменился');
    if(mode==='pull'){const b=await createBackup();downloadBlob(b.blob,b.filename)}
+   if(state.settings.autoCopies!==false&&mark===changes&&!await checkpoint(true))return;
    if(mark!==changes||document.querySelector('.sheet')||document.activeElement.matches('input,textarea'))return;
    await restoreBackup(info);mark++;cfg.version=v;
   }

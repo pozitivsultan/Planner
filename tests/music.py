@@ -20,6 +20,7 @@ with sync_playwright() as p:
  q.goto(URL+'#/focus')
  def tap(key): q.tap('[data-act="'+key+'"]')
  tap('musicList')
+ q.wait_for_selector('[data-song]')
  assert q.locator('[data-song]').count()==40
  q.tap('[data-filter="3"]')
  assert 0<q.locator('[data-song]').count()<40

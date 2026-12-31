@@ -44,7 +44,7 @@ routes.stats = () => {
   const today = todayISO(), [wf, wt] = weekRange(today);
   const days = Array.from({ length: 7 }, (_, i) => { const d = addDays(today, i - 6); return { sec: focusSeconds(d, d), label: WD_SHORT[weekdayIdx(d)], today: d === today }; });
   const focus = `<section class="card"><h2>Интеллектуальная работа</h2><div class="metrics"><div><b style="font-size:19px">${esc(fmtDuration(focusSeconds(today, today)))}</b><span>сегодня</span></div><div><b style="font-size:19px">${esc(fmtDuration(focusSeconds(wf, wt)))}</b><span>неделя</span></div><div><b style="font-size:19px">${esc(fmtDuration(semFocusSeconds()))}</b><span>семестр</span></div></div><div style="margin-top:10px">${barChart(days)}</div></section>`;
-  return { title: 'Статистика', tab: 'study', back: href(['study']), html: grades + analytics(sel,all) + tasksCard + focus };
+  return { title: 'Статистика', tab: 'study', back: href(['study']), html: yearReport() + grades + analytics(sel,all) + tasksCard + focus };
 };
 act['stats-subject'] = (el) => go(['stats'], el.value ? { s: el.value } : {});
 act['task-goal'] = () => {
@@ -91,3 +91,33 @@ act.forecast=el=>{
  const target=Number(document.getElementById('target').value),n=Number(el.dataset.count),gap=target*n-Number(el.dataset.total);
  document.getElementById('forecast').textContent=target<2||target>5?'Введи от 2 до 5':!n?'Пока нет оценок':gap<=0?'Цель достигнута':target===5?'Точное 5 недостижимо':'Нужно пятёрок: '+Math.ceil(gap/(5-target)-1e-8);
 };
+
+function yearReport(){
+ const today=todayISO(),week=weekStart(today),days=new Map(),hours=Array(24).fill(0);
+ const day=d=>{if(!days.has(d))days.set(d,{time:0,n:0});return days.get(d)};
+ for(const s of state.sessions){
+   const d=local(s.startedAt);
+   day(d).time+=s.workSeconds||0;
+   if(d>=addDays(today,-29)&&d<=today)hours[new Date(s.startedAt).getHours()]+=s.workSeconds||0;
+ }
+ for(const t of state.tasks)if(t.completed&&t.completedAt)day(local(t.completedAt)).n++;
+ const first=addDays(today,-364),peak=Math.max(...hours),best=hours.indexOf(peak);
+ const cells=Array.from({length:365},(_,i)=>{
+   const d=addDays(first,i),{time,n}=day(d),label=fmtDate(d,'dmy')+' · '+fmtDuration(time)+' · задач '+n;
+   return `<button data-act="yearDay" aria-label="${label}" title="${label}" style="${i===0?'grid-row:'+(weekdayIdx(d)+1)+';':''}${time||n?'background:var(--accent);opacity:'+Math.min(1,.32+time/8400+n*.14):''}"></button>`;
+ }).join('');
+ const total=start=>Array.from({length:weekdayIdx(today)+1},(_,i)=>day(addDays(start,i))).reduce((v,x)=>({time:v.time+x.time,n:v.n+x.n}),{time:0,n:0});
+ const now=total(week),prev=total(addDays(week,-7)),diff=now.time-prev.time;
+ const tasks=activeTasks(),completed=tasks.filter(t=>t.completed).length;
+ return `<section class="card"><div class="hd"><h2>Итоги недели</h2><span class="badge">${fmtDate(week,'dm')} – ${fmtDate(today,'dm')}</span></div>
+ <div class="metrics"><div><b>${fmtDuration(now.time)}</b><span>фокус</span></div><div><b>${now.n}</b><span>задач закрыто</span></div></div>
+ <p class="small">За те же дни прошлой недели — ${fmtDuration(prev.time)} и ${prev.n} задач.${diff?' Разница во времени '+(diff>0?'+':'−')+fmtDuration(Math.abs(diff))+'.':''}</p>
+ <div class="s">В этом семестре выполнено ${tasks.length?Math.round(completed/tasks.length*100)+'% задач':'0 задач'}.</div>
+ <a class="item" href="#/campus/awards">Мои достижения ${'›'}</a></section>
+ <section class="card"><h2>Время фокуса по часам</h2><div class="hours">${hours.map((sec,h)=>`<button data-act="hourInfo" title="${h}:00 · ${fmtDuration(sec)}" aria-label="${h}:00 · ${fmtDuration(sec)}" style="height:${peak&&sec?Math.max(7,sec/peak*100):4}%"></button>`).join('')}</div>
+ <div class="row sp small muted"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
+ <p class="small" id="hourInfo">${peak?'Больше всего времени в сессиях с началом в '+best+':00–'+best+':59.':'Начните первую сессию.'}</p><div class="s">За 30 дней · по часу начала занятия</div></section>
+ <section class="card"><h2>Последние 365 дней</h2><p class="s">Все семестры · ярче в дни с фокусом или выполненными задачами</p><div class="yearmap">${cells}</div><p id="yearInfo" class="small" aria-live="polite">Нажмите на день, чтобы увидеть результат.</p></section>`;
+}
+act.yearDay=el=>document.getElementById('yearInfo').textContent=el.title;
+act.hourInfo=el=>document.getElementById('hourInfo').textContent=el.title;

@@ -1,4 +1,6 @@
-import {unmount,portraitKey} from "./companion.js";
+import {safetyBoot} from './safety.js';
+import {effects,leaveScene,pulse} from './scene.js';
+import {unmount,portraitKey,celebrate} from "./companion.js";
 import * as S from './store.js';
 import { act, routes, parseHash, href, rerender } from './core.js';
 import './views/home.js'; import './views/plan.js'; import './views/study.js'; import './views/library.js';
@@ -27,8 +29,10 @@ function render() {
   raf = requestAnimationFrame(doRender);
 }
 function doRender() {
+  const page=parseHash().parts[0]||'home';
+  if(page!=='focus')leaveScene();
   const previous=document.querySelector('#view .portrait');
-  const reuse=previous && previous.dataset.key===portraitKey() && parseHash().parts[0]==='home';
+  const reuse=previous && previous.dataset.key===portraitKey() && previous.classList.contains('chamber')===(page==='focus') && ['home','focus'].includes(page);
   if(!reuse)unmount();
   applyTheme();
   const { parts, query } = parseHash();
@@ -41,7 +45,7 @@ function doRender() {
   $('top').innerHTML = `<div class="left">${back ? `<a class="icon-btn" href="${back}" aria-label="Назад">${icon('back')}</a>` : ''}<h1>${esc(r.title)}</h1></div><a class="icon-btn gear" href="${href(['settings'])}" aria-label="Настройки">${icon('settings')}</a>`;
   const y = window.scrollY, hash = location.hash;
   $('view').innerHTML = r.html;
-  document.title = `${r.title} — Academic Planner`;
+  document.title = `${r.title} — Planner Moon`;
   const cur = key==='study'&&parts[1]==='tasks'?'tasks':r.tab||key;
   document.querySelectorAll('.tab').forEach((t) => (t.dataset.tab === cur ? t.setAttribute('aria-current', 'page') : t.removeAttribute('aria-current')));
   if (hash !== lastKey) window.scrollTo(0, 0); else window.scrollTo(0, y);
@@ -49,16 +53,18 @@ function doRender() {
   const portrait=document.querySelector('#view .portrait');
   if(reuse && portrait){
     // Retain camera angle, running idle action and playing line during dashboard refreshes.
-    for(const selector of ['.sky','.date-hero'])
+    for(const selector of (page==='home'?['.sky','.date-hero']:[]))
       previous.querySelector(selector).replaceWith(portrait.querySelector(selector));
     if(!previous.querySelector('.voice').dataset.touched)
       previous.querySelector('.voice span').textContent=portrait.querySelector('.voice span').textContent;
     portrait.replaceWith(previous);
+    if(page==='focus')r.after?.(true);
   }else{
     if(reuse)unmount();
     if(portrait)portrait.dataset.key=portraitKey();
     r.after?.();
   }
+  effects();
 }
 
 document.addEventListener('click', (e) => {
@@ -66,6 +72,8 @@ document.addEventListener('click', (e) => {
   if (o) { e.preventDefault(); openFile(o.dataset.open).catch((er) => toast(er.message, true)); return; }
   const el = e.target.closest('[data-act]');
   if (!el || !act[el.dataset.act]) return;
+  if(['goal-toggle','task-toggle'].includes(el.dataset.act)&&el.checked)celebrate();
+  if(['goal-toggle','task-toggle','focus-start','focus-finish','swap','quick-focus'].includes(el.dataset.act))pulse();
   if (el.tagName === 'A') e.preventDefault();
   Promise.resolve(act[el.dataset.act](el, e)).catch((er) => { console.error(er); toast(er.message || String(er), true); });
 });
@@ -97,7 +105,7 @@ async function boot() {
   shell();
   try { await S.init(); }
   catch (e) { $('view').innerHTML = `<div class="notice bad"><b>Не удалось открыть хранилище данных.</b><br>${esc(e.message)}<br><br>Если вы открыли приложение в приватном режиме или браузер запрещает хранение данных сайта, включите хранение и обновите страницу.</div>`; return; }
-  S.onChange(render);
+  S.onChange(render);safetyBoot();
   applyTheme();
   await bootFocus();
   await S.ensureHorizon(addDays(todayISO(), 120));

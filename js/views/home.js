@@ -1,3 +1,4 @@
+import {widgets} from "../layout.js";
 import {soundButton} from '../voice.js';
 import {line,mount} from '../companion.js';
 import {saveSettings} from '../store.js';
@@ -84,7 +85,7 @@ routes.home = () => {
 
   const glance=`<div class="glance">${next+ring}</div>`;
   const links=`<div class="shortcuts"><a href="#/study/journal">${icon('library')}Журнал</a><a href="#/stats">${icon('stats')}Статистика</a><a href="#/goals">${icon('goals')}Цели</a><a href="#/library">${icon('folder')}Файлы</a></div>`;
-  return {title:'Сегодня',tab:'home',after:mount,html:`<div class="dashboard"><div>${hero+glance+after+tasks+focus+links}</div><div class="extras">${sched+nextCls+deadlines+progress+goals+quick}</div></div>`};
+  return {title:'Сегодня',tab:'home',after:mount,html:`<div class="dashboard"><div>${hero+widgets({today:glance+after,tasks,focus,sched,nextCls,deadlines,progress,goals,quick},links)}</div></div>`};
 };
 act['quick-task']=()=>activeSemester()?taskSheet(null,false,todayISO()):act['new-semester']();
 act['task-toggle'] = (el) => toggleTask(el.dataset.id);

@@ -1,3 +1,4 @@
+import {greeting,pulse} from './scene.js';
 import {speak,silence,toggleSpeech} from './voice.js';
 import {act,rerender} from './core.js';
 import {sheet,toast,confirmDialog} from './ui.js';
@@ -45,11 +46,15 @@ function options(){
   if(minutes>=25)list.push('Сегодня уже '+minutes+' мин сосредоточенной работы. Как насчёт разминки?');
   if(due)list.push('На сегодня есть «'+due.title.slice(0,34)+(due.title.length>34?'…':'')+'». С чего начнём?');
   if(hour>=5&&hour<12)list.push('Что хочется успеть до обеда? Давай оставим место для самого важного.');
+  const earned=state.settings.earned||[];
+  if(earned.includes('clear'))list.push('Ты уже закрывал все долги. Сегодня можно оставить время и для себя.');
+  if(earned.includes('paper'))list.push('Помнишь свою первую публикацию? С какого вопроса начнётся следующая?');
+  if(earned.includes('month'))list.push('Ты был здесь тридцать дней подряд. Один выходной этого не отменит.');
   const id=current(),a=thoughts[id],i=dayOfYear(today)%a.length;
   return list.concat(a.slice(i),a.slice(0,i));
 }
 export function line(){
-  const list=options();return list[pos[current()]%list.length];
+  const list=options();return (pos[current()]?'':greeting()+' ')+list[pos[current()]%list.length];
 }
 act.sound=button=>{
   if(toggleSpeech(button))act.phrase();
@@ -63,13 +68,17 @@ act.phrase=e=>{
     preceding=label.textContent;
     do{label.textContent=list[++pos[id]%list.length]}while(label.textContent===preceding);
   }
-  view?.nod();
+  view?.nod(e?.zone);
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
     label.animate([{opacity:.1,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:280});
 };
 function touch(e){
-  act.phrase();
   const box=document.querySelector('.portrait');
+  const bounds=box?.getBoundingClientRect();
+  const x=e&&bounds?(e.clientX-bounds.left)/bounds.width:.67;
+  const y=e&&bounds?(e.clientY-bounds.top)/bounds.height:.4;
+  const zone=y<.27||Math.abs(x-.67)>.23?'hair':y>.58?'shoulder':'face';
+  act.phrase({zone});pulse();
   if(!box||matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const r=box.getBoundingClientRect();
   for(let i=0;i<8;i++){
@@ -125,6 +134,7 @@ async function loadModel(canvas,id,token){
     if(token!==epoch){engine.release(root);return}
     box.classList.add('live');
     view=engine.display(canvas,root,touch,false);
+    view.mood?.(activeTasks().some(t=>t.completedAt&&isoDate(new Date(t.completedAt))===todayISO()));
     box.querySelector('.zoom3').onclick=e=>{const far=view.zoom();box.classList.toggle('far',far);e.currentTarget.setAttribute('aria-label',far?'Вернуть портрет':'Показать в полный рост')};
   }catch(err){
     if(token!==epoch)return;
@@ -216,3 +226,5 @@ act.models=async()=>{
     }
   };
 };
+
+export function celebrate(){view?.mood?.(true);view?.nod('proud')}

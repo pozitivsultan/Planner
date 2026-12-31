@@ -13,9 +13,9 @@ function itemRow(m) {
 function listHtml() {
   const q = normName(query);
   const subs = semSubjects();
-  const mats = state.materials.filter((m) => !q || normName(m.title).includes(q));
+  const mats = state.materials.filter(m=>m.kind!=='campus').filter((m) => !q || normName(m.title).includes(q));
   const groups = [...subs.map((s) => ({ s, items: mats.filter((m) => m.subjectId === s.id) })), { s: null, items: mats.filter((m) => !m.subjectId || !by('subjects', m.subjectId)) }].filter((g) => g.items.length);
-  if (!state.materials.length) return emptyState('<b>Библиотека пуста.</b> Добавьте файлы (PDF, документы, изображения) или ссылки. Файлы доступны офлайн. Для открытия внешних ссылок нужен интернет.');
+  if (!state.materials.some(m=>m.kind!=='campus')) return emptyState('<b>Библиотека пуста.</b> Добавьте файлы (PDF, документы, изображения) или ссылки. Файлы доступны офлайн. Для открытия внешних ссылок нужен интернет.');
   if (!groups.length) return emptyState('По запросу ничего не найдено.');
   return groups.map((g) => `<details class="card" open><summary>${g.s ? mark(g.s.color) : ''}<span style="margin-left:${g.s ? 8 : 0}px">${esc(g.s ? g.s.name : 'Без дисциплины')}</span><span class="badge" style="margin-left:auto">${g.items.length}</span></summary>${sortBy(g.items, (m) => m.title.toLowerCase()).map(itemRow).join('')}</details>`).join('');
 }
@@ -30,6 +30,7 @@ act['mat-link'] = () => sheet({ title: 'Добавить ссылку', body: `$
 act['mat-open'] = async (el) => { const m = by('materials', el.dataset.id); if (m.kind === 'link') window.open(m.url, '_blank', 'noopener'); else await openFile(m.fileId); };
 act['mat-menu'] = (el) => {
   const m = by('materials', el.dataset.id);
+  if(m.campus)return act.record(el);
   sheet({ title: m.title, hideSubmit: true, body: `<div class="stack">${fld('Название', inp('title', m.title, 'type="text" maxlength="200"'))}${fld('Дисциплина', selectHtml('subjectId', [['', 'Без дисциплины'], ...semSubjects().map((s) => [s.id, s.name])], m.subjectId || ''))}<div class="btns"><button type="button" class="btn primary" data-a="save">Сохранить</button>${m.kind === 'file' ? `<button type="button" class="btn" data-a="dl">${icon('download', 'sm')} Скачать</button>` : ''}<button type="button" class="btn danger" data-a="del">Удалить</button></div></div>`,
     onMount: (e, r) => e.addEventListener('click', async (ev) => { const a = ev.target.closest('[data-a]')?.dataset.a; if (!a) return;
       if (a === 'save') { const t = e.querySelector('[name=title]').value.trim(); if (!t) return r.error('Введите название.'); await put('materials', { ...m, title: t, subjectId: e.querySelector('[name=subjectId]').value }); r.close(); toast('Сохранено'); }

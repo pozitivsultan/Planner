@@ -1,3 +1,4 @@
+import {campusLink} from "../campus.js";
 import { routes, act, href, rerender, parseHash, theme } from '../core.js';
 import { state, by, activeSemester, semSubjects, subjectById, put, del, commit, saveSubject, deleteSubject, journalStats, subjectAverage, fmtAvg, removeFileOps, planSeminarSlots } from '../store.js';
 import { esc, todayISO, fmtDate, sortBy, uid, validISO, normName } from '../util.js';
@@ -32,7 +33,7 @@ function studyHome() {
   const th = theme();
   const tile = (img, label, to) => `<a class="tile" href="${to}">${icon(img)}${label}</a>`;
   return { title: 'Учёба', tab: 'study', html: `<div class="tiles campus">${tile('study', 'Журнал', href(['study', 'journal']))}${tile('folder','Файлы',href(['library']))}${tile('goals','Цели',href(['goals']))}${tile('stats', 'Статистика', href(['stats']))}${tile('timer', 'Фокус', href(['focus']))}</div>
-    <section class="card"><div class="hd"><h2>Дисциплины</h2><button class="more" data-act="subject-new">+ Добавить</button></div>${subs.length ? subs.map((s) => { const a = subjectAverage(s.id); return `<a class="item" href="${href(['study', 'subject', s.id])}">${mark(s.color, true)}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.teacher || 'преподаватель не указан')}${s.examDate ? ' · зачёт/экзамен ' + esc(fmtDate(s.examDate, 'short')) : ''}</div></div>${a.avg != null ? `<span class="badge">ср. ${fmtAvg(a.avg)}</span>` : ''}</a>`; }).join('') : emptyState('<b>Дисциплин пока нет.</b> Добавьте первую кнопкой выше или импортируйте расписание: «Настройки → Импорт расписания».')}</section>` };
+    ${campusLink()}<section class="card"><div class="hd"><h2>Дисциплины</h2><button class="more" data-act="subject-new">+ Добавить</button></div>${subs.length ? subs.map((s) => { const a = subjectAverage(s.id); return `<a class="item" href="${href(['study', 'subject', s.id])}">${mark(s.color, true)}<div class="grow"><div class="t">${esc(s.name)}</div><div class="s">${esc(s.teacher || 'преподаватель не указан')}${s.examDate ? ' · зачёт/экзамен ' + esc(fmtDate(s.examDate, 'short')) : ''}</div></div>${a.avg != null ? `<span class="badge">ср. ${fmtAvg(a.avg)}</span>` : ''}</a>`; }).join('') : emptyState('<b>Дисциплин пока нет.</b> Добавьте первую кнопкой выше или импортируйте расписание: «Настройки → Импорт расписания».')}</section>` };
 }
 
 // ---------- журнал: обзор ----------

@@ -1,6 +1,6 @@
 // Service Worker: офлайн-режим. Файлы приложения кэшируются при установке; код (js/css/html/json) берётся
 // из сети, если она есть, иначе из кэша — так обновления доходят сразу, а без сети всё работает.
-const VERSION = '75616b6e7dd5';
+const VERSION = '52af4329809d';
 const CACHE = 'academic-planner-' + VERSION;
 const PRECACHE = [
  "./",
@@ -22,6 +22,8 @@ const PRECACHE = [
  "assets/photo/light-study.webp",
  "assets/photo/light-tasks.webp",
  "assets/photo/light-timer.webp",
+ "assets/rain.mp3",
+ "assets/study.webp",
  "assets/voice/0.mp3",
  "assets/voice/1.mp3",
  "assets/voice/2.mp3",
@@ -29,6 +31,7 @@ const PRECACHE = [
  "assets/voice/4.mp3",
  "assets/voice/5.mp3",
  "css/app.css",
+ "css/moon.css",
  "fonts/inter-cyrillic-400-normal.woff2",
  "fonts/inter-cyrillic-600-normal.woff2",
  "fonts/inter-latin-400-normal.woff2",
@@ -44,15 +47,20 @@ const PRECACHE = [
  "index.html",
  "js/backup.js",
  "js/calc.js",
+ "js/campus.js",
  "js/cloud.js",
  "js/companion.js",
  "js/core.js",
  "js/db.js",
+ "js/layout.js",
  "js/main.js",
  "js/music.js",
  "js/quotes.js",
  "js/recurrence.js",
  "js/reminders.js",
+ "js/rewards.js",
+ "js/safety.js",
+ "js/scene.js",
  "js/schedule.js",
  "js/store.js",
  "js/ui.js",

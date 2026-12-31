@@ -1,3 +1,5 @@
+import {safetyPanel,cancelCopies} from '../safety.js';
+import {preferences} from "../layout.js";
 import {cloudPanel,disconnectCloud} from "../cloud.js";
 import { routes, act, href, rerender, go } from '../core.js';
 import * as S from '../store.js';
@@ -37,7 +39,7 @@ routes.settings = () => {
     ${fld('Напоминать о резервной копии', selectHtml('bk', [[0, 'не напоминать'], [7, 'раз в 7 дней'], [14, 'раз в 14 дней'], [30, 'раз в 30 дней']], st.backupReminderDays, 'data-onchange="set-bk"'))}
   </section>
 
-  ${cloudPanel()}
+  ${preferences()}${safetyPanel()}${cloudPanel()}
   <section class="card"><h2>Резервная копия</h2>
     <p class="small">${st.lastBackupAt ? `Последняя копия: ${esc(new Date(st.lastBackupAt).toLocaleString('ru-RU'))}` : '<b>Резервных копий ещё не создавалось.</b>'}</p>
     <p class="muted small">ZIP-архив содержит все данные и все прикреплённые файлы. Браузер может очистить данные сайта — храните копию вне телефона (облако, компьютер).</p>
@@ -144,4 +146,4 @@ act['restore-file'] = async (el) => {
 
 // ---------- удаление ----------
 act.wipe = () => sheet({ title: 'Удалить все данные', submitText: 'Удалить безвозвратно', danger: true, body: `<p>Будут удалены все дисциплины, расписание, оценки, файлы и настройки на этом устройстве. Если резервной копии нет — вернуть их будет нельзя.</p>${fld('Для подтверждения введите слово УДАЛИТЬ', inp('word', '', 'type="text" autocapitalize="characters"'))}`,
-  onSubmit: async (f, d) => { if (d.word.trim().toUpperCase() !== 'УДАЛИТЬ') throw new Error('Слово не совпало. Данные не удалены.'); disconnectCloud(); const ops = STORES.map((s) => ['clear', s]); ops.push(['put', 'settings', DEFAULT_SETTINGS()]); await commitOps(db, ops); await reload(); toast('Все данные удалены'); location.hash = href(['home']); } });
+  onSubmit: async (f, d) => { if (d.word.trim().toUpperCase() !== 'УДАЛИТЬ') throw new Error('Слово не совпало. Данные не удалены.'); disconnectCloud();cancelCopies(); const ops = STORES.map((s) => ['clear', s]); ops.push(['put', 'settings', DEFAULT_SETTINGS()]); await commitOps(db, ops); await reload(); toast('Все данные удалены'); location.hash = href(['home']); } });

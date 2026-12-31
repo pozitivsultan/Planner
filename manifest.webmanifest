@@ -1,5 +1,5 @@
 {
-  "name": "Academic Planner",
+  "name": "Planner Moon",
   "short_name": "Planner",
   "description": "Личный учебный планер: расписание, журнал, библиотека, цели и фокус-сессии. Данные хранятся на устройстве.",
   "lang": "ru",
@@ -8,8 +8,8 @@
   "id": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#e6f1ef",
-  "theme_color": "#e6f1ef",
+  "background_color": "#091827",
+  "theme_color": "#091827",
   "categories": ["education", "productivity"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
@@ -17,8 +17,9 @@
     { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ],
   "shortcuts": [
+    { "name": "Фокус", "url": "./index.html#/focus", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "План", "url": "./index.html#/plan", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
     { "name": "Журнал", "url": "./index.html#/study/journal", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] },
-    { "name": "Фокус", "url": "./index.html#/focus", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
+    { "name": "Учебный центр", "url": "./index.html#/campus", "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }] }
   ]
 }

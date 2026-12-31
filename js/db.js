@@ -39,15 +39,41 @@ const friendly = (err) => {
 };
 
 /** Атомарная транзакция. ops: [['put',store,rec] | ['del',store,id] | ['clear',store]] */
-export function commitOps(db, ops) {
+export function commitOps(db, ops, log=false) {
   return new Promise((resolve, reject) => {
     const names = [...new Set(ops.map((o) => o[1]))];
     if (!names.length) return resolve();
+    const tracked=log?ops.filter(([k,s])=>k!=='clear'&&s!=='meta'&&s!=='settings'):[];
+    if(tracked.length&&!names.includes('meta'))names.push('meta');
     let tx;
     try { tx = db.transaction(names, 'readwrite'); } catch (e) { return reject(friendly(e)); }
     let failed = null;
     const fail = (e) => { failed = failed || e; try { tx.abort(); } catch {} };
     try {
+      // Read old rows and store their deletion history inside the same transaction.
+      if(tracked.length){
+        const reads=tracked.map(([k,s,o])=>tx.objectStore(s).get(k==='del'?o:o.id));
+        const meta=tx.objectStore('meta'),history=meta.get('changes');
+        history.onsuccess=()=>{
+          try{
+            const deleted=[],links=[];
+            let main,store,isNew;
+            tracked.forEach(([kind,s,o],i)=>{
+              const old=reads[i].result;
+              if(kind==='del'&&old)deleted.push([s,old]);
+              if(kind==='put'&&old?.subjectId&&!o.subjectId)links.push([s,o.id,old.subjectId,o.updatedAt]);
+              if(s==='blobs'||s==='files'||kind==='del'&&!old)return;
+              if(!main||s==='subjects'||s==='materials'||s==='series'){
+                main=kind==='del'?old:o;store=s;isNew=!old;
+              }
+            });
+            if(!main&&!deleted.length)return;
+            const label=main?.title||main?.name||'';
+            const row={id:Date.now()+'-'+Math.random(),store,label,time:Date.now(),new:isNew,deleted,links};
+            meta.put({id:'changes',value:[row,...(history.result?.value||[])].slice(0,50)});
+          }catch(err){fail(err)}
+        };
+      }
       for (const [kind, store, arg] of ops) {
         const os = tx.objectStore(store);
         const r = kind === 'put' ? os.put(arg) : kind === 'del' ? os.delete(arg) : os.clear();

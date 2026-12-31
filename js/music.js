@@ -1,3 +1,4 @@
+import {audioLevel} from './scene.js';
 import {act} from './core.js';
 import {sheet,toast,confirmDialog,icon} from './ui.js';
 import {esc} from './util.js';
@@ -49,6 +50,8 @@ HOME|Resonance|53`.split('\n').map((row,i)=>{
 
 let db, saved=new Set(), selected, queue=[], follow=false, running=false, session=false;
 const audio=new Audio();
+audio.volume=audioLevel();
+window.addEventListener('planner-volume',e=>audio.volume=e.detail);
 function storage(method,...args){
   db??=new Promise((resolve,reject)=>{
     const req=indexedDB.open('planner-focus-audio',1);
@@ -132,14 +135,22 @@ act.musicNext=async()=>{
 };
 audio.onended=()=>{if(follow)act.musicNext().catch(()=>toast('Не удалось открыть следующий трек',true));};
 
+function localTracks(){
+  for(let i=catalog.length-1;i>=0;i--)if(catalog[i].local)catalog.splice(i,1);
+  for(const id of saved)if(id.startsWith('local:')){
+    const name=decodeURIComponent(id.slice(6));
+    catalog.push({id,title:name.replace(/\.[^.]+$/,''),artist:'Моя музыка',tags:[],local:true});
+  }
+}
 act.musicList=async()=>{
-  try{saved=new Set(await storage('getAllKeys'));}
+  try{saved=new Set(await storage('getAllKeys'));localTracks();}
   catch{return toast('Хранилище аудио недоступно в этом браузере',true);}
   const dialog=sheet({title:'Музыка для фокуса',hideSubmit:true,onSubmit:()=>false,body:`
     <input type="search" placeholder="Трек, исполнитель или хэштег" aria-label="Поиск музыки">
     <div class="music-tags"></div>
     <p class="small muted">Нажмите «＋» у песни и выберите свой аудиофайл. Он останется в этом браузере. В очередь попадут доступные треки из выбранного списка.</p>
     <input type="file" hidden accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav">
+    <label class="btn block">Добавить несколько треков<input hidden multiple type="file" accept="audio/*,.mp3,.m4a,.flac,.ogg,.wav"></label>
     <div class="tracks"></div>`});
   const f=dialog.form, picker=f.querySelector('[type=file]'), search=f.querySelector('[type=search]');
   let tag='',pending,visible=[];
@@ -148,9 +159,9 @@ act.musicList=async()=>{
     f.querySelector('.music-tags').innerHTML=filters.map((t,i)=>`<button type="button" class="btn" aria-pressed="${tag===t}" data-filter="${i}">${t||'Все'}${i===1?' · '+saved.size:''}</button>`).join('');
     visible=catalog.filter(t=>(!tag||(tag===filters[1]?saved.has(t.id):t.tags.includes(tag)))&&[t.artist,t.title,...t.tags].join(' ').toLowerCase().includes(search.value.toLowerCase().trim()));
     f.querySelector('.tracks').innerHTML=visible.map(t=>`<div class="track-row">
-      <button type="button" class="item" data-song="${t.id}">
+      <button type="button" class="item" data-song="${esc(t.id)}">
       <span>${saved.has(t.id)?'▶':'＋'}</span><div class="grow"><div class="t">${esc(t.title)}</div><div class="s">${esc(t.artist)}</div><small>${t.tags.join(' ')}</small></div></button>
-      ${saved.has(t.id)?`<button type="button" class="icon-btn" data-drop="${t.id}" aria-label="Убрать файл ${esc(t.title)}">×</button>`:''}</div>`).join('')||'<p>Здесь пока нет треков. Выберите «Все» или измените поиск.</p>';
+      ${saved.has(t.id)?`<button type="button" class="icon-btn" data-drop="${esc(t.id)}" aria-label="Убрать файл ${esc(t.title)}">×</button>`:''}</div>`).join('')||'<p>Здесь пока нет треков. Выберите «Все» или измените поиск.</p>';
     f.querySelector('.music-tags').onclick=e=>{
       const i=e.target.closest('[data-filter]')?.dataset.filter;
       if(i!=null){tag=filters[i];render();}
@@ -164,16 +175,29 @@ act.musicList=async()=>{
     try{
       if(drop){
         if(!await confirmDialog('Убрать локальную копию из планера? Исходный файл останется на телефоне.',{okText:'Убрать'}))return;
-        await storage('delete',drop);saved.delete(drop);
+        await storage('delete',drop);saved.delete(drop);localTracks();
         if(selected?.id===drop)clear();else queue=queue.filter(x=>x.id!==drop);
         paint();render();
       }else if(song){
-        pending=catalog[Number(song)-1];
+        pending=catalog.find(t=>t.id===song);
         if(!saved.has(song)){picker.value='';picker.click();return;}
         const track=pending,file=await storage('get',song);
         if(file)start(track,file);else {saved.delete(song);render();}
       }
     }catch{dialog.error('Не удалось открыть хранилище музыки.');}
+  };
+  const batch=f.querySelector('[multiple]');
+  batch.onchange=async()=>{
+    let added=0,skipped=0;batch.disabled=true;
+    try{
+      for(const file of batch.files){
+        const id='local:'+encodeURIComponent(file.name);
+        if(!file.size||saved.has(id)||(!file.type.startsWith('audio/')&&!/\.(mp3|m4a|flac|ogg|wav)$/i.test(file.name))){skipped++;continue}
+        await storage('put',file,id);saved.add(id);added++;
+      }
+      toast('Добавлено треков — '+added+(skipped?' · пропущено — '+skipped:''));
+    }catch{dialog.error('Удалось добавить '+added+'. Проверьте свободное место.')}
+    finally{batch.disabled=false;batch.value='';localTracks();search.value='';tag='На устройстве';render()}
   };
   picker.onchange=async()=>{
     const file=picker.files[0],track=pending;if(!file)return;
